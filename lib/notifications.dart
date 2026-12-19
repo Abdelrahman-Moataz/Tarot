@@ -50,6 +50,22 @@ class Reminders {
     return granted ?? false;
   }
 
+  /// The first time the reminder should fire. Pure so it can be tested
+  /// without a device: today at the chosen time when that is still ahead,
+  /// otherwise tomorrow, and always tomorrow once today's card is drawn.
+  static DateTime nextOccurrence(
+    DateTime now,
+    int hour,
+    int minute, {
+    bool fromTomorrow = false,
+  }) {
+    final today = DateTime(now.year, now.month, now.day, hour, minute);
+    if (fromTomorrow || !today.isAfter(now)) {
+      return today.add(const Duration(days: 1));
+    }
+    return today;
+  }
+
   static Future<void> scheduleDaily({
     required int hour,
     required int minute,
@@ -60,10 +76,15 @@ class Reminders {
     await _plugin.cancel(id: _id);
 
     final now = tz.TZDateTime.now(tz.local);
-    var first = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
-    if (fromTomorrow || !first.isAfter(now)) {
-      first = first.add(const Duration(days: 1));
-    }
+    final next = nextOccurrence(now, hour, minute, fromTomorrow: fromTomorrow);
+    final first = tz.TZDateTime(
+      tz.local,
+      next.year,
+      next.month,
+      next.day,
+      next.hour,
+      next.minute,
+    );
 
     await _plugin.zonedSchedule(
       id: _id,

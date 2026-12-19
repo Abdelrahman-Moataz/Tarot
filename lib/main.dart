@@ -158,7 +158,13 @@ class CardFace extends StatelessWidget {
               )
             : RotatedBox(
                 quarterTurns: reversed ? 2 : 0,
-                child: Image.asset(card.assetPath(), fit: BoxFit.cover),
+                child: Image.asset(
+                  card.assetPath(),
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stack) => const Center(
+                    child: Icon(Icons.image_not_supported_outlined, color: _gold),
+                  ),
+                ),
               ),
       ),
     );
@@ -222,7 +228,62 @@ class _DailyScreenState extends State<DailyScreen> {
         _hour = prefs.getInt(Reminders.prefsHour);
         _minute = prefs.getInt(Reminders.prefsMinute);
       });
+      // First open on a phone: offer the reminder once, and ask for the
+      // notification permission at the moment a time is chosen, never on launch.
+      final asked = prefs.getBool('reminder_prompted') ?? false;
+      if (Reminders.supported && _hour == null && !asked) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _offerReminder());
+      }
     });
+  }
+
+  Future<void> _offerReminder() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('reminder_prompted', true);
+    if (!mounted) return;
+    final wants = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: _night2,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('نفكرك بكارت النهارده؟',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            const Text(
+              'تنبيه واحد في اليوم، في الوقت اللي تختاره إنت. ولو سحبت الكارت بدري، مش هنبعت التنبيه.',
+              style: TextStyle(fontSize: 14, height: 1.7, color: Color(0xFF9AA0B0)),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: _night),
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('اختار الوقت',
+                    style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('مش دلوقتي',
+                    style: TextStyle(fontFamily: 'Tajawal', color: Color(0xFF9AA0B0))),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (wants == true) await _pickReminder();
   }
 
   Future<void> _turn() async {

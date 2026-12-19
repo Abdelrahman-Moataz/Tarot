@@ -303,6 +303,18 @@ class _DailyScreenState extends State<DailyScreen> {
     return '$hour12:${m.toString().padLeft(2, '0')} $suffix';
   }
 
+  Future<void> _testReminder() async {
+    final granted = await Reminders.requestPermission();
+    if (!mounted) return;
+    if (!granted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('مفيش إذن تنبيهات، افتحه من إعدادات الموبايل الأول.'),
+      ));
+      return;
+    }
+    await Reminders.showTest();
+  }
+
   Future<void> _pickReminder() async {
     final picked = await showTimePicker(
       context: context,
@@ -367,10 +379,20 @@ class _DailyScreenState extends State<DailyScreen> {
               _hour == null ? 'من غير تنبيه' : 'كل يوم ${_fmt(_hour!, _minute ?? 0)}',
               style: const TextStyle(fontSize: 12, color: Color(0xFF9AA0B0)),
             ),
-            trailing: TextButton(
-              onPressed: _pickReminder,
-              child: Text(_hour == null ? 'اختار وقت' : 'تغيير',
-                  style: const TextStyle(fontFamily: 'Tajawal', color: _gold)),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  onPressed: _testReminder,
+                  child: const Text('جرّب',
+                      style: TextStyle(fontFamily: 'Tajawal', color: Color(0xFF9AA0B0))),
+                ),
+                TextButton(
+                  onPressed: _pickReminder,
+                  child: Text(_hour == null ? 'اختار وقت' : 'تغيير',
+                      style: const TextStyle(fontFamily: 'Tajawal', color: _gold)),
+                ),
+              ],
             ),
           ),
         ],
@@ -660,7 +682,16 @@ class LandingScreen extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(n, style: const TextStyle(fontSize: 18, color: _gold, fontWeight: FontWeight.w700)),
+            Container(
+              width: 26,
+              height: 26,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: _gold.withValues(alpha: 0.6)),
+              ),
+              child: Text(n, style: const TextStyle(fontSize: 14, color: _gold, fontWeight: FontWeight.w700)),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

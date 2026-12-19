@@ -111,6 +111,28 @@ class Reminders {
     await scheduleDaily(hour: hour, minute: minute, fromTomorrow: true);
   }
 
+  /// Fires one notification straight away. This is the button that proves the
+  /// channel is registered and the permission really granted, on a real phone,
+  /// rather than trusting that the code compiles.
+  static Future<void> showTest() async {
+    if (!supported) return;
+    await init();
+    await _plugin.show(
+      id: 1002,
+      title: 'التنبيه شغال',
+      body: 'ده شكل التنبيه اللي هييجي كل يوم في الوقت اللي اخترته.',
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          channelId,
+          channelName,
+          channelDescription: 'تنبيه واحد في اليوم لسحب كارت النهارده',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+        ),
+      ),
+    );
+  }
+
   static Future<void> cancel() async {
     if (!supported) return;
     await init();

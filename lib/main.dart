@@ -1,0 +1,752 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'draw.dart';
+import 'models.dart';
+import 'notifications.dart';
+
+void main() {
+  runApp(const TarotApp());
+}
+
+String arDigits(String input) {
+  const western = '0123456789';
+  const arabic = '٠١٢٣٤٥٦٧٨٩';
+  return input.split('').map((ch) {
+    final i = western.indexOf(ch);
+    return i == -1 ? ch : arabic[i];
+  }).join();
+}
+
+const _ink = Color(0xFFF3EDE3);
+const _gold = Color(0xFFC9A227);
+const _night = Color(0xFF10131C);
+const _night2 = Color(0xFF181D2A);
+
+ThemeData _theme() {
+  final base = ThemeData.dark(useMaterial3: true);
+  return base.copyWith(
+    scaffoldBackgroundColor: _night,
+    colorScheme: base.colorScheme.copyWith(primary: _gold, surface: _night2),
+    textTheme: base.textTheme.apply(fontFamily: 'Tajawal', bodyColor: _ink, displayColor: _ink),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      centerTitle: true,
+      titleTextStyle: TextStyle(fontFamily: 'Tajawal', fontSize: 18, color: _ink, fontWeight: FontWeight.w500),
+    ),
+  );
+}
+
+class TarotApp extends StatelessWidget {
+  const TarotApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'تاروت',
+      debugShowCheckedModeBanner: false,
+      theme: _theme(),
+      locale: const Locale('ar'),
+      builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
+      home: kIsWeb
+          ? (const String.fromEnvironment('START_VIEW').isEmpty
+              ? const LandingScreen()
+              : Shell(
+                  initialTab: const String.fromEnvironment('START_VIEW') == 'spread' ? 1 : 0,
+                  autoLay: const String.fromEnvironment('START_VIEW') == 'spread',
+                ))
+          : const Shell(),
+    );
+  }
+}
+
+class Shell extends StatefulWidget {
+  final int initialTab;
+  final bool autoLay;
+  const Shell({super.key, this.initialTab = 0, this.autoLay = false});
+  @override
+  State<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<Shell> {
+  late int _tab = widget.initialTab;
+  List<TarotCard>? _deck;
+
+  @override
+  void initState() {
+    super.initState();
+    Deck.load().then((d) {
+      if (mounted) setState(() => _deck = d);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_deck == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator(color: _gold)));
+    }
+    final pages = [
+      DailyScreen(deck: _deck!),
+      SpreadScreen(deck: _deck!, autoLay: widget.autoLay),
+      LibraryScreen(deck: _deck!),
+    ];
+    return Scaffold(
+      body: SafeArea(child: IndexedStack(index: _tab, children: pages)),
+      bottomNavigationBar: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          backgroundColor: _night2,
+          indicatorColor: _gold.withValues(alpha: 0.18),
+          labelTextStyle: WidgetStateProperty.all(
+            const TextStyle(fontFamily: 'Tajawal', fontSize: 12, color: _ink),
+          ),
+        ),
+        child: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: (i) => setState(() => _tab = i),
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.wb_twilight, color: _ink), label: 'النهارده'),
+            NavigationDestination(icon: Icon(Icons.style_outlined, color: _ink), label: 'سبرید'),
+            NavigationDestination(icon: Icon(Icons.grid_view_rounded, color: _ink), label: 'الكروت'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A card face-down until the reader turns it, then the art with its reading.
+class CardFace extends StatelessWidget {
+  final TarotCard card;
+  final bool reversed;
+  final bool faceDown;
+  final VoidCallback? onTurn;
+  final double width;
+
+  const CardFace({
+    super.key,
+    required this.card,
+    required this.reversed,
+    this.faceDown = false,
+    this.onTurn,
+    this.width = 220,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final height = width * 1.68;
+    return GestureDetector(
+      onTap: faceDown ? onTurn : null,
+      child: Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 18, offset: Offset(0, 8))],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: faceDown
+            ? Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(colors: [_night2, Color(0xFF242B3D)], begin: Alignment.topRight, end: Alignment.bottomLeft),
+                  border: Border.fromBorderSide(BorderSide(color: _gold, width: 1)),
+                ),
+                child: const Center(
+                  child: Icon(Icons.auto_awesome, color: _gold, size: 34),
+                ),
+              )
+            : RotatedBox(
+                quarterTurns: reversed ? 2 : 0,
+                child: Image.asset(
+                  card.assetPath(),
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stack) => const Center(
+                    child: Icon(Icons.image_not_supported_outlined, color: _gold),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class ReadingBlock extends StatelessWidget {
+  final TarotCard card;
+  final bool reversed;
+  final String? label;
+
+  const ReadingBlock({super.key, required this.card, required this.reversed, this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (label != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(label!, style: const TextStyle(fontSize: 13, color: _gold, fontWeight: FontWeight.w500)),
+          ),
+        Text(card.nameAr, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        Text('${card.nameEn} · ${reversed ? 'مقلوب' : 'طالع'}',
+            style: const TextStyle(fontSize: 12, color: Color(0xFF9AA0B0))),
+        const SizedBox(height: 14),
+        ...card.reading(reversed).split('\n\n').map((p) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(p, style: const TextStyle(fontSize: 16, height: 1.9)),
+            )),
+      ],
+    );
+  }
+}
+
+class DailyScreen extends StatefulWidget {
+  final List<TarotCard> deck;
+  const DailyScreen({super.key, required this.deck});
+  @override
+  State<DailyScreen> createState() => _DailyScreenState();
+}
+
+class _DailyScreenState extends State<DailyScreen> {
+  bool _drawn = false;
+  late DrawnCard _today;
+  int? _hour;
+  int? _minute;
+  bool? _scheduled;
+
+  String get _key => 'daily_drawn_${DailyDraw.dateKey(DateTime.now())}';
+
+  @override
+  void initState() {
+    super.initState();
+    _today = DailyDraw.draw(widget.deck, DateTime.now());
+    SharedPreferences.getInstance().then((prefs) {
+      if (!mounted) return;
+      setState(() {
+        _drawn = prefs.getBool(_key) ?? false;
+        _hour = prefs.getInt(Reminders.prefsHour);
+        _minute = prefs.getInt(Reminders.prefsMinute);
+      });
+      _refreshSchedule();
+      // First open on a phone: offer the reminder once, and ask for the
+      // notification permission at the moment a time is chosen, never on launch.
+      final asked = prefs.getBool('reminder_prompted') ?? false;
+      if (Reminders.supported && _hour == null && !asked) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _offerReminder());
+      }
+    });
+  }
+
+  Future<void> _refreshSchedule() async {
+    if (!Reminders.supported) return;
+    final has = await Reminders.hasScheduled();
+    if (mounted) setState(() => _scheduled = has);
+  }
+
+  Future<void> _offerReminder() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('reminder_prompted', true);
+    if (!mounted) return;
+    final wants = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: _night2,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('نفكرك بكارت النهارده؟',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            const Text(
+              'تنبيه واحد في اليوم، في الوقت اللي تختاره إنت. ولو سحبت الكارت بدري، مش هنبعت التنبيه.',
+              style: TextStyle(fontSize: 14, height: 1.7, color: Color(0xFF9AA0B0)),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: _night),
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('اختار الوقت',
+                    style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('مش دلوقتي',
+                    style: TextStyle(fontFamily: 'Tajawal', color: Color(0xFF9AA0B0))),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (wants == true) await _pickReminder();
+  }
+
+  Future<void> _turn() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_key, true);
+    if (mounted) setState(() => _drawn = true);
+    // A reminder to do something already done is the fastest way to get
+    // notifications switched off, so today's is dropped and tomorrow's kept.
+    if (Reminders.supported && _hour != null && _minute != null) {
+      await Reminders.skipToday(hour: _hour!, minute: _minute!);
+    }
+  }
+
+  String _fmt(int h, int m) {
+    final suffix = h < 12 ? 'ص' : 'م';
+    final hour12 = h % 12 == 0 ? 12 : h % 12;
+    return '$hour12:${m.toString().padLeft(2, '0')} $suffix';
+  }
+
+  Future<void> _testReminder() async {
+    final granted = await Reminders.requestPermission();
+    if (!mounted) return;
+    if (!granted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(Reminders.lastError == null
+            ? 'مفيش إذن تنبيهات، افتحه من إعدادات الموبايل الأول.'
+            : 'التنبيهات مش شغالة: ${Reminders.lastError}'),
+      ));
+      return;
+    }
+    final ok = await Reminders.showTest();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(ok
+          ? 'بعتناه. لو مش ظهر، شوف إعدادات التنبيهات للموبايل.'
+          : 'التنبيه ما اتبعتش: ${Reminders.lastError}'),
+    ));
+  }
+
+  Future<void> _pickReminder() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: _hour ?? 9, minute: _minute ?? 0),
+      helpText: 'اختار وقت التنبيه',
+    );
+    if (picked == null || !mounted) return;
+    final granted = await Reminders.requestPermission();
+    if (!mounted) return;
+    if (!granted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('من غير إذن التنبيهات مش هينفع ننبهك. تقدر تفتحه من إعدادات الموبايل.'),
+      ));
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(Reminders.prefsHour, picked.hour);
+    await prefs.setInt(Reminders.prefsMinute, picked.minute);
+    final ok = await Reminders.scheduleDaily(
+      hour: picked.hour,
+      minute: picked.minute,
+      fromTomorrow: _drawn,
+    );
+    if (!mounted) return;
+    setState(() {
+      _hour = picked.hour;
+      _minute = picked.minute;
+    });
+    await _refreshSchedule();
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('التنبيه ماتسجلش: ${Reminders.lastError}'),
+      ));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      children: [
+        const Text('كارت النهارده', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        Text(arDigits(DailyDraw.dateKey(DateTime.now())), style: const TextStyle(fontSize: 12, color: Color(0xFF9AA0B0))),
+        const SizedBox(height: 24),
+        Center(child: CardFace(card: _today.card, reversed: _today.reversed, faceDown: !_drawn, onTurn: _turn, width: 210)),
+        const SizedBox(height: 18),
+        if (!_drawn)
+          Center(
+            child: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: _night),
+              onPressed: _turn,
+              child: const Text('اقلب الكارت', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700)),
+            ),
+          )
+        else ...[
+          const SizedBox(height: 10),
+          ReadingBlock(card: _today.card, reversed: _today.reversed),
+          const SizedBox(height: 20),
+          const Text('كارت واحد بس في اليوم. كارت بكرة هييجي بعد نص الليل.',
+              style: TextStyle(fontSize: 12, color: Color(0xFF9AA0B0))),
+        ],
+        if (Reminders.supported) ...[
+          const SizedBox(height: 24),
+          const Divider(color: Color(0xFF2A3040)),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.notifications_active_outlined, color: _gold),
+            title: const Text('تنبيه يومي', style: TextStyle(fontSize: 15)),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _hour == null
+                      ? 'من غير تنبيه'
+                      : 'كل يوم ${_fmt(_hour!, _minute ?? 0)} · ${Reminders.nextFireLabel(_hour!, _minute ?? 0)}',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF9AA0B0)),
+                ),
+                if (_hour != null)
+                  Text(
+                    '${_scheduled == null ? 'بنتأكد…' : (_scheduled! ? 'مجدول في النظام' : 'مش مجدول في النظام')} · ${Reminders.timezoneName()}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: _scheduled == false ? const Color(0xFFE08A6A) : const Color(0xFF6F7686),
+                    ),
+                  ),
+              ],
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  onPressed: _testReminder,
+                  child: const Text('جرّب',
+                      style: TextStyle(fontFamily: 'Tajawal', color: Color(0xFF9AA0B0))),
+                ),
+                TextButton(
+                  onPressed: _pickReminder,
+                  child: Text(_hour == null ? 'اختار وقت' : 'تغيير',
+                      style: const TextStyle(fontFamily: 'Tajawal', color: _gold)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class SpreadScreen extends StatefulWidget {
+  final List<TarotCard> deck;
+  final bool autoLay;
+  const SpreadScreen({super.key, required this.deck, this.autoLay = false});
+  @override
+  State<SpreadScreen> createState() => _SpreadScreenState();
+}
+
+class _SpreadScreenState extends State<SpreadScreen> {
+  List<DrawnCard>? _spread;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoLay) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        setState(() => _spread = Spread.lay(widget.deck, 3));
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      children: [
+        const Text('سبرید تلات كروت', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        const Text('الماضي، الحاضر، المستقبل. اسحب مرة واحدة، والسبرید بيفضل زي ما هو.',
+            style: TextStyle(fontSize: 14, color: Color(0xFF9AA0B0), height: 1.6)),
+        const SizedBox(height: 20),
+        if (_spread == null)
+          Center(
+            child: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: _night),
+              onPressed: () => setState(() => _spread = Spread.lay(widget.deck, 3)),
+              child: const Text('اسحب تلات كروت', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700)),
+            ),
+          )
+        else ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < _spread!.length; i++)
+                Column(children: [
+                  CardFace(card: _spread![i].card, reversed: _spread![i].reversed, width: 104),
+                  const SizedBox(height: 6),
+                  Text(Spread.positions[i], style: const TextStyle(fontSize: 12, color: _gold)),
+                ]),
+            ],
+          ),
+          const SizedBox(height: 24),
+          for (var i = 0; i < _spread!.length; i++) ...[
+            SpreadEntry(
+              card: _spread![i].card,
+              reversed: _spread![i].reversed,
+              position: Spread.positions[i],
+            ),
+            const Divider(color: Color(0xFF2A3040), height: 32),
+          ],
+        ],
+      ],
+    );
+  }
+}
+
+/// One position of the spread: the card at a size where the art reads, then
+/// the reading for that position.
+class SpreadEntry extends StatelessWidget {
+  final TarotCard card;
+  final bool reversed;
+  final String position;
+
+  const SpreadEntry({super.key, required this.card, required this.reversed, required this.position});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CardFace(card: card, reversed: reversed, width: 118),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(position, style: const TextStyle(fontSize: 13, color: _gold, fontWeight: FontWeight.w500)),
+                  const SizedBox(height: 6),
+                  Text(card.nameAr, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text('${card.nameEn} · ${reversed ? 'مقلوب' : 'طالع'}',
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF9AA0B0))),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        ...card.reading(reversed).split('\n\n').map((p) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(p, style: const TextStyle(fontSize: 16, height: 1.9)),
+            )),
+      ],
+    );
+  }
+}
+
+class LibraryScreen extends StatelessWidget {
+  final List<TarotCard> deck;
+  const LibraryScreen({super.key, required this.deck});
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.builder(
+      padding: const EdgeInsets.all(16),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        childAspectRatio: 0.62,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 14,
+      ),
+      itemCount: deck.length,
+      itemBuilder: (context, i) {
+        final card = deck[i];
+        return GestureDetector(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => CardDetailScreen(card: card),
+          )),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: CardFace(card: card, reversed: false, width: 200)),
+              const SizedBox(height: 6),
+              Text(card.nameAr,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: _ink)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class CardDetailScreen extends StatefulWidget {
+  final TarotCard card;
+  const CardDetailScreen({super.key, required this.card});
+  @override
+  State<CardDetailScreen> createState() => _CardDetailScreenState();
+}
+
+class _CardDetailScreenState extends State<CardDetailScreen> {
+  bool _reversed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.card.nameAr)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        children: [
+          Center(child: CardFace(card: widget.card, reversed: _reversed, width: 200)),
+          const SizedBox(height: 18),
+          Center(
+            child: SegmentedButton<bool>(
+              style: SegmentedButton.styleFrom(
+                selectedBackgroundColor: _gold.withValues(alpha: 0.22),
+                foregroundColor: _ink,
+                side: const BorderSide(color: Color(0xFF2A3040)),
+              ),
+              segments: const [
+                ButtonSegment(value: false, label: Text('طالع')),
+                ButtonSegment(value: true, label: Text('مقلوب')),
+              ],
+              selected: {_reversed},
+              onSelectionChanged: (s) => setState(() => _reversed = s.first),
+            ),
+          ),
+          const SizedBox(height: 20),
+          ReadingBlock(card: widget.card, reversed: _reversed),
+          const SizedBox(height: 24),
+          Text(widget.card.themesAr.join(' · '),
+              style: const TextStyle(fontSize: 13, color: Color(0xFF9AA0B0))),
+        ],
+      ),
+    );
+  }
+}
+
+/// The front door for the website: what this is, how to draw, and the Android
+/// download. The app itself is one tap away, same code, same rules.
+class LandingScreen extends StatelessWidget {
+  const LandingScreen({super.key});
+
+  /// Filled in when the APK release exists; until then the button says so
+  /// rather than pointing at a link that does not resolve.
+  static const String apkUrl = String.fromEnvironment('APK_URL');
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 40),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.auto_awesome, color: _gold, size: 34),
+                  const SizedBox(height: 18),
+                  const Text('كروت التاروت', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 10),
+                  const Text(
+                    '٧٨ كارت من ديك رايدر وايت الأصلي، وقراءة بالمصري لكل كارت في الوضعين: طالع ومقلوب.',
+                    style: TextStyle(fontSize: 16, height: 1.8, color: Color(0xFFC9CBD6)),
+                  ),
+                  const SizedBox(height: 28),
+                  _step('١', 'اسحب كارت النهارده', 'كارت واحد في اليوم، وبيتغير بعد نص الليل. مش هتقدر تسحب تاني.'),
+                  _step('٢', 'أو اسحب سبرید تلات كروت', 'الماضي، الحاضر، المستقبل. السبرید بيفضل زي ما هو.'),
+                  _step('٣', 'اقرا القراءة', 'كل كارت ليه قراءة مختلفة طالع ومقلوب.'),
+                  const SizedBox(height: 32),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _gold,
+                        foregroundColor: _night,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const Shell()),
+                      ),
+                      child: const Text('ابدأ',
+                          style: TextStyle(fontFamily: 'Tajawal', fontSize: 17, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: _ink,
+                        side: const BorderSide(color: Color(0xFF3A4152)),
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                      ),
+                      onPressed: apkUrl.isEmpty
+                          ? null
+                          : () => launchUrl(
+                                Uri.parse(apkUrl),
+                                mode: LaunchMode.externalApplication,
+                              ),
+                      icon: const Icon(Icons.android, size: 20),
+                      label: Text(
+                        apkUrl.isEmpty ? 'نسخة الأندرويد قريباً' : 'نزّل نسخة الأندرويد',
+                        style: const TextStyle(fontFamily: 'Tajawal', fontSize: 15),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  const Text('مجاني، من غير إعلانات، ومن غير حساب.',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF9AA0B0))),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _step(String n, String title, String body) => Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 26,
+              height: 26,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: _gold.withValues(alpha: 0.6)),
+              ),
+              child: Text(n, style: const TextStyle(fontSize: 14, color: _gold, fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text(body, style: const TextStyle(fontSize: 13, height: 1.7, color: Color(0xFF9AA0B0))),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+}

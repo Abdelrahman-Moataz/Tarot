@@ -50,9 +50,13 @@ jobs:
         with:
           channel: stable
       - run: flutter pub get
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - name: Build web with the APK link wired in
         run: |
           flutter build web --release \
+            --base-href "/${{ github.event.repository.name }}/" \
             --dart-define=APK_URL="https://github.com/${{ github.repository }}/releases/download/latest-apk/app-release.apk"
       - uses: actions/upload-pages-artifact@v3
         with:

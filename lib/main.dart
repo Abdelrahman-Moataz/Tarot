@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'draw.dart';
 import 'models.dart';
@@ -655,8 +656,9 @@ class LandingScreen extends StatelessWidget {
                       ),
                       onPressed: apkUrl.isEmpty
                           ? null
-                          : () => Navigator.of(context).push(
-                                MaterialPageRoute(builder: (_) => const Shell()),
+                          : () => launchUrl(
+                                Uri.parse(apkUrl),
+                                mode: LaunchMode.externalApplication,
                               ),
                       icon: const Icon(Icons.android, size: 20),
                       label: Text(

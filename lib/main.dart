@@ -1047,6 +1047,23 @@ class _SpreadReading extends StatelessWidget {
     );
   }
 
+  /// Why there is no joined reading, in plain words. A transport failure and
+  /// a provider failure are different things and the screen says which one it
+  /// hit, so a dead connection does not look like the reading still coming.
+  static String? _why(ReaderDown r) {
+    switch (r.reason) {
+      case 'unreachable':
+      case 'no_endpoint':
+        return 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.';
+      case 'unavailable':
+        return 'خدمة القراءة مشغولة دلوقتي. جرب تاني بعد شوية.';
+      case 'not_configured':
+        return 'خدمة القراءة لسه مش متظبطة.';
+      default:
+        return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = result;
@@ -1075,9 +1092,16 @@ class _SpreadReading extends StatelessWidget {
           Text(
             busy
                 ? 'بنجهز القراءة الكاملة… تحت دي قراية كل كارت لوحده.'
-                : 'القراءة الكاملة لسه جاية. لحد ما توصل، دي قراية كل كارت لوحده:',
+                : r is ReaderDown
+                    ? 'القراءة الكاملة مجتش المرة دي. دي قراية كل كارت لوحده:'
+                    : 'القراءة الكاملة لسه جاية. لحد ما توصل، دي قراية كل كارت لوحده:',
             style: const TextStyle(fontSize: 15, color: muted, height: 1.6),
           ),
+          if (r is ReaderDown && _why(r) != null) ...[
+            const SizedBox(height: 6),
+            Text(_why(r)!,
+                style: const TextStyle(fontSize: 13, color: Color(0xFF9AA0B0), height: 1.5)),
+          ],
           const SizedBox(height: 16),
           _action(busy ? 'بنجهز…' : (r is ReaderDown ? 'حاول تاني' : 'اقرا التلاتة')),
           const SizedBox(height: 20),

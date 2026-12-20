@@ -33,12 +33,27 @@ jobs:
           storeFile=upload.jks
           EOF
       - run: flutter pub get
+      - name: Read the version out of pubspec
+        id: version
+        run: |
+          V=$(sed -n 's/^version: *//p' pubspec.yaml | cut -d+ -f1)
+          echo "name=$V" >> "$GITHUB_OUTPUT"
       - run: flutter build apk --release
       - name: Publish APK to the latest-apk release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-apk
           name: latest-apk
+          files: build/app/outputs/flutter-apk/app-release.apk
+          fail_on_unmatched_files: true
+      - name: Publish the same APK as its own versioned release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.name }}
+          name: v${{ steps.version.outputs.name }}
+          body: |
+            تاروت ${{ steps.version.outputs.name }}
+            نزّل app-release.apk من تحت. بيثبت فوق النسخة القديمة من غير ما تشيلها.
           files: build/app/outputs/flutter-apk/app-release.apk
           fail_on_unmatched_files: true
 

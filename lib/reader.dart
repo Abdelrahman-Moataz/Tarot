@@ -41,8 +41,13 @@ class ReaderDown extends ReaderResult {
 }
 
 class Reader {
-  /// Set at build time: --dart-define=READER_URL=https://<project>.vercel.app/api/reading
+  /// Set at build time, and only at build time:
+  ///   --dart-define=READER_URL=https://<project>.supabase.co/functions/v1/tarot-reading
+  ///   --dart-define=READER_KEY=<the project's publishable key>
+  /// The key is the publishable one: it is public by design and the function
+  /// is the only thing it opens. No provider key ever reaches the app.
   static String endpoint = const String.fromEnvironment('READER_URL', defaultValue: '');
+  static String key = const String.fromEnvironment('READER_KEY', defaultValue: '');
 
   /// Swappable so the tests can run the whole flow without a network.
   static http.Client client = http.Client();
@@ -57,7 +62,11 @@ class Reader {
       final res = await client
           .post(
             Uri.parse(endpoint),
-            headers: const {'content-type': 'application/json'},
+            headers: {
+              'content-type': 'application/json',
+              if (key.isNotEmpty) 'apikey': key,
+              if (key.isNotEmpty) 'authorization': 'Bearer $key',
+            },
             body: jsonEncode({
               'question': question.trim(),
               'cards': cards.map((c) => c.toJson()).toList(),

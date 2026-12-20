@@ -41,6 +41,8 @@ jobs:
       # One APK per architecture: a phone downloads only its own engine, not
       # three. The arm64 build is what almost every phone takes.
       - run: flutter build apk --release --split-per-abi
+          --dart-define=READER_URL=https://jvqjgymftnohgbbcxkoo.supabase.co/functions/v1/tarot-reading
+          --dart-define=READER_KEY=sb_publishable_7Ihrd4QdbObH8khgUSqlKQ_IVwfsQEO
       - name: Name the split APKs
         run: |
           mkdir -p dist
@@ -83,7 +85,9 @@ jobs:
         run: |
           flutter build web --release \
             --base-href "/${{ github.event.repository.name }}/" \
-            --dart-define=APK_URL="https://github.com/${{ github.repository }}/releases/download/latest-apk/app-release.apk"
+            --dart-define=APK_URL="https://github.com/${{ github.repository }}/releases/download/latest-apk/app-release.apk" \
+            --dart-define=READER_URL=https://jvqjgymftnohgbbcxkoo.supabase.co/functions/v1/tarot-reading \
+            --dart-define=READER_KEY=sb_publishable_7Ihrd4QdbObH8khgUSqlKQ_IVwfsQEO
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web

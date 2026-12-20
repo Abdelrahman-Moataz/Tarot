@@ -9,6 +9,7 @@ import 'info.dart';
 import 'draw.dart';
 import 'flip_card.dart';
 import 'magician.dart';
+import 'music.dart';
 import 'reader.dart';
 import 'reading_screen.dart';
 import 'models.dart';
@@ -58,7 +59,17 @@ class TarotApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: tarotTheme(),
       locale: const Locale('ar'),
-      builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
+      builder: (context, child) => Directionality(
+        textDirection: TextDirection.rtl,
+        // Every tap in the app passes through here; the first one starts the
+        // music, which is as early as a browser allows and early enough on a
+        // phone to feel like the app has a soundtrack rather than a switch.
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) => Music.start(),
+          child: child!,
+        ),
+      ),
       home: kIsWeb
           ? (const String.fromEnvironment('START_VIEW').isEmpty
               ? const LandingScreen()
@@ -102,7 +113,14 @@ class _ShellState extends State<Shell> {
       LibraryScreen(deck: _deck!),
     ];
     return Scaffold(
-      body: SafeArea(child: IndexedStack(index: _tab, children: pages)),
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Positioned.fill(child: IndexedStack(index: _tab, children: pages)),
+            const Positioned(top: 0, left: 2, child: MusicButton()),
+          ],
+        ),
+      ),
       bottomNavigationBar: TarotNavBar(index: _tab, onSelect: (i) => setState(() => _tab = i)),
     );
   }
@@ -492,37 +510,73 @@ class _SpreadScreenState extends State<SpreadScreen> with TickerProviderStateMix
         for (var i = 0; i < 3; i++)
           SizedBox(
             width: slotW,
-            height: slotH,
-            child: KeyedSubtree(
-              key: _slotKeys[i],
-              child: (_spread != null && i < _laid)
-                  ? Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: SuitColour.of(_spread![i].card), width: 2),
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: FlipCard(
-                            key: ValueKey('slot-$i'),
-                            card: _spread![i].card,
-                            reversed: _spread![i].reversed,
-                            width: slotW - 10,
-                            autoStart: true,
-                            onOpen: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => ReadingScreen(
-                                  card: _spread![i].card,
-                                  reversed: _spread![i].reversed,
-                                  position: Spread.positions[i],
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: slotW,
+                  height: slotH,
+                  child: KeyedSubtree(
+                    key: _slotKeys[i],
+                    child: (_spread != null && i < _laid)
+                        ? Container(
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: SuitColour.of(_spread![i].card), width: 2),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: FlipCard(
+                                key: ValueKey('slot-$i'),
+                                card: _spread![i].card,
+                                reversed: _spread![i].reversed,
+                                width: slotW - 10,
+                                autoStart: true,
+                                onOpen: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => ReadingScreen(
+                                      card: _spread![i].card,
+                                      reversed: _spread![i].reversed,
+                                      position: Spread.positions[i],
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                      )
-                  : _EmptySlot(width: slotW),
+                          )
+                        : _EmptySlot(width: slotW),
+                  ),
+                ),
+                // What the card is, and what it is standing in for. The card
+                // stays the thing you touch: the two lines under it are text,
+                // not a button, so a tap here does nothing at all.
+                if (_spread != null && i < _laid) ...[
+                  const SizedBox(height: 9),
+                  Text(
+                    Spread.positions[i],
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: gold,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    _spread![i].card.nameAr,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.25,
+                      fontWeight: FontWeight.w600,
+                      color: ink,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
       ],
@@ -557,7 +611,7 @@ class _SpreadScreenState extends State<SpreadScreen> with TickerProviderStateMix
                       children: [
                         Text('تلات كروت', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
                         SizedBox(height: 6),
-                        Text('الماضي، الحاضر، المستقبل. دوس على الكورة، وكارت واحد بس هيطلع منها في كل مرة.',
+                        Text('دوس على الكورة، وكارت واحد بس هيطلع منها في كل مرة.',
                             style: TextStyle(fontSize: 14, color: Color(0xFF9AA0B0), height: 1.6)),
                       ],
                     ),
@@ -592,7 +646,7 @@ class _SpreadScreenState extends State<SpreadScreen> with TickerProviderStateMix
                     Expanded(
                       child: Center(
                         child: SizedBox(
-                          height: slotH + 34,
+                          height: slotH + 92,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 20),
                             child: _slots(slotW, slotH),
@@ -603,7 +657,7 @@ class _SpreadScreenState extends State<SpreadScreen> with TickerProviderStateMix
                   else
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: SizedBox(height: slotH + 34, child: _slots(slotW, slotH)),
+                      child: SizedBox(height: slotH + 92, child: _slots(slotW, slotH)),
                     ),
                   if (_laid == 3)
                     Expanded(
@@ -1040,14 +1094,7 @@ class _SpreadReading extends StatelessWidget {
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _action('اقرا التلاتة'),
-        const SizedBox(height: 8),
-        const Text(
-          'القراءة الكاملة بتوصل الكروت التلاتة بسؤالك في إجابة واحدة.',
-          style: TextStyle(fontSize: 13, color: muted, height: 1.6),
-        ),
-      ],
+      children: [_action('اقرا التلاتة')],
     );
   }
 }

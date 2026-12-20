@@ -5,6 +5,8 @@ import 'style.dart';
 
 const String siteUrl = 'https://abdelrahman-moataz.github.io/Tarot/';
 const String artUrl = 'https://commons.wikimedia.org/wiki/Category:Rider-Waite_tarot_deck';
+const String musicUrl = 'https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300018';
+const String ccUrl = 'https://creativecommons.org/licenses/by/4.0/';
 
 /// A plain, quiet index to the two screens nobody opens twice: the privacy
 /// note and the credits. Reached from the small info button on the daily
@@ -143,6 +145,13 @@ class AboutScreen extends StatelessWidget {
           const _Point(
             'القراءات',
             'مكتوبة للتطبيق بالعامية المصرية، مش مترجمة.',
+          ),
+          const _Point(
+            'الموسيقى',
+            '"Dark Fog" Kevin MacLeod (incompetech.com)\n'
+                'مرخّصة تحت Creative Commons: By Attribution 4.0',
+            link: ccUrl,
+            linkLabel: 'نص الترخيص — creativecommons.org/licenses/by/4.0',
           ),
           const SizedBox(height: 26),
           const Divider(color: hair, height: 1),

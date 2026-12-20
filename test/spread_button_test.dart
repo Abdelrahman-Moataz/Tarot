@@ -60,17 +60,29 @@ void main() {
       // A real tap target, not a thin bar.
       expect(tester.getSize(button).height, greaterThanOrEqualTo(44));
 
-      // The button sits under the cards, with no dead space between them.
+      // The button sits right under the cards, with no dead space between
+      // them: 18pt of breathing room plus the reading block's status line.
       final lastPosition = tester.getRect(find.text('المستقبل'));
-      // 18pt of breathing room plus the label's own line box (which the test
-      // font measures generously). The dead space that used to sit here was
-      // over 100pt, so this still catches it.
-      final gap = tester.getRect(button).top - lastPosition.bottom;
+      final status = tester.getRect(find.textContaining('القراءة الكاملة').first);
+      final gap = status.top - lastPosition.bottom;
       expect(gap, lessThanOrEqualTo(60));
       expect(gap, greaterThanOrEqualTo(0));
 
       // And the button is on screen, not pushed below the fold.
       expect(tester.getRect(button).bottom, lessThanOrEqualTo(entry.value.height));
+
+      // The three written readings are laid out at full height, not clipped
+      // into a strip: this is the state that showed as a row of dots.
+      final readings = tester.widgetList<Text>(find.byType(Text))
+          .where((t) => (t.data ?? '').length > 120)
+          .toList();
+      expect(readings.length, 3);
+      for (final t in readings) {
+        // Full height, not squeezed into a strip of a few pixels.
+        expect(tester.getRect(find.text(t.data!).first).height, greaterThanOrEqualTo(120));
+      }
+      // The page scrolls, so the first reading has to be on screen at rest.
+      expect(tester.getRect(find.text(readings.first.data!).first).top, lessThan(entry.value.height));
 
       // The magician's ball breathes on a loop; stop it before teardown.
       await tester.pumpWidget(const SizedBox.shrink());

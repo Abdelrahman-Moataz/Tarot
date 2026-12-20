@@ -586,7 +586,13 @@ class _SpreadScreenState extends State<SpreadScreen> with TickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     final screenH = MediaQuery.of(context).size.height;
-    final magH = (screenH * 0.30).clamp(150.0, 260.0).toDouble();
+    // While the cards are being drawn the magician owns the bottom of the
+    // screen, because tapping him is the only thing to do. Once the spread is
+    // complete he has done his job and the reading is what the screen is for,
+    // so he steps back to a small figure and the reading gets the height.
+    final magH = _laid == 3
+        ? (screenH * 0.16).clamp(110.0, 150.0).toDouble()
+        : (screenH * 0.30).clamp(150.0, 260.0).toDouble();
     const slotW = 104.0;
     final slotH = slotW * 1.68;
 
@@ -601,8 +607,16 @@ class _SpreadScreenState extends State<SpreadScreen> with TickerProviderStateMix
       children: [
         Column(
           children: [
+            // One scroll view for the whole page: the header, the question,
+            // the cards and the reading all live in it and it sizes to its
+            // content. When the reading block had an Expanded of its own it
+            // was handed whatever height was left over - on his phone about
+            // 80px - so three readings of 350 characters each were laid out
+            // inside a strip too short to show them, and the first line was
+            // clipped to a row of glyph tops that read as dots.
             Expanded(
-              child: Column(
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 24),
                 children: [
                   const Padding(
                     padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
@@ -642,53 +656,29 @@ class _SpreadScreenState extends State<SpreadScreen> with TickerProviderStateMix
                       ),
                     ),
                   ),
-                  if (_laid < 3)
-                    Expanded(
-                      child: Center(
-                        child: SizedBox(
-                          height: slotH + 92,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            child: _slots(slotW, slotH),
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    // The laid spread and the reading under it share one
-                    // scroll view that takes its height from its content.
-                    //
-                    // Given an Expanded of its own, the reading block was
-                    // handed whatever height was left over once the header,
-                    // the question field, the cards and the magician had taken
-                    // theirs - and on a shorter phone that was less than the
-                    // button's own height, so the button was clipped down to a
-                    // thin empty bar. Nothing is clipped here: the button keeps
-                    // its height, the dead space that used to sit between the
-                    // cards and the button is gone, and the screen scrolls
-                    // when it has to.
-                    Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                        children: [
-                          _slots(slotW, slotH),
-                          const SizedBox(height: 18),
-                          _SpreadReading(
-                            busy: _readingBusy,
-                            result: _reading,
-                            cards: [
-                              for (var i = 0; i < _spread!.length; i++)
-                                ReaderCard(
-                                  position: Spread.positions[i],
-                                  card: _spread![i].card,
-                                  reversed: _spread![i].reversed,
-                                ),
-                            ],
-                            onRead: _readSpread,
-                          ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                    child: _slots(slotW, slotH),
+                  ),
+                  if (_laid == 3) ...[
+                    const SizedBox(height: 18),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: _SpreadReading(
+                        busy: _readingBusy,
+                        result: _reading,
+                        cards: [
+                          for (var i = 0; i < _spread!.length; i++)
+                            ReaderCard(
+                              position: Spread.positions[i],
+                              card: _spread![i].card,
+                              reversed: _spread![i].reversed,
+                            ),
                         ],
+                        onRead: _readSpread,
                       ),
                     ),
+                  ],
                 ],
               ),
             ),
@@ -1060,55 +1050,47 @@ class _SpreadReading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = result;
-    if (busy) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 18),
-        child: Row(
-          children: [
-            SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: gold)),
-            SizedBox(width: 12),
-            Flexible(child: Text('بقرا التلاتة مع بعض…', style: TextStyle(fontSize: 16, color: muted))),
-          ],
-        ),
-      );
-    }
-    if (r is ReaderOk) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    // The three written readings are the floor of this screen, never the
+    // fallback to something else: they come straight out of cards.json and
+    // are laid out the moment the third card lands, with nothing async in
+    // between the tap and the text. The full reading, when there is one,
+    // is added above them.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (r is ReaderOk) ...[
           const Text('القراءة الكاملة',
               style: TextStyle(fontSize: 15, color: gold, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           Text(r.reading, style: const TextStyle(fontSize: 19, height: 1.85, color: Color(0xFFEDEEF3))),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           TextButton(onPressed: onRead, child: const Text('اقراها تاني', style: TextStyle(fontSize: 14))),
-        ],
-      );
-    }
-    if (r is ReaderDown) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'القراءة الكاملة مش متاحة دلوقتي. دي قراءة كل كارت زي ما هي:',
-            style: TextStyle(fontSize: 15, color: muted, height: 1.6),
+          const SizedBox(height: 14),
+          const Divider(color: hair, height: 1),
+          const SizedBox(height: 18),
+          const Text('قراءة كل كارت لوحده',
+              style: TextStyle(fontSize: 15, color: gold, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 14),
+        ] else ...[
+          Text(
+            busy
+                ? 'بنجهز القراءة الكاملة… تحت دي قراية كل كارت لوحده.'
+                : 'القراءة الكاملة لسه جاية. لحد ما توصل، دي قراية كل كارت لوحده:',
+            style: const TextStyle(fontSize: 15, color: muted, height: 1.6),
           ),
           const SizedBox(height: 16),
-          for (final c in cards) ...[
-            Text('${c.position} · ${c.card.nameAr}',
-                style: TextStyle(fontSize: 15, color: SuitColour.of(c.card), fontWeight: FontWeight.w700)),
-            const SizedBox(height: 6),
-            Text(c.card.reading(c.reversed),
-                style: TextStyle(fontSize: 17, height: 1.8, color: SuitColour.inkOf(c.card))),
-            const SizedBox(height: 16),
-          ],
-          _action('حاول تاني'),
+          _action(busy ? 'بنجهز…' : (r is ReaderDown ? 'حاول تاني' : 'اقرا التلاتة')),
+          const SizedBox(height: 20),
         ],
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [_action('اقرا التلاتة')],
+        for (final c in cards) ...[
+          Text('${c.position} · ${c.card.nameAr}',
+              style: TextStyle(fontSize: 15, color: SuitColour.of(c.card), fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Text(c.card.reading(c.reversed),
+              style: TextStyle(fontSize: 17, height: 1.8, color: SuitColour.inkOf(c.card))),
+          const SizedBox(height: 16),
+        ],
+      ],
     );
   }
 }

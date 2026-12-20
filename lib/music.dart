@@ -42,7 +42,7 @@ class PlayerEngine implements MusicEngine {
 /// so moving between the cards, the spread and a single reading never
 /// interrupts it.
 class Music {
-  static const String asset = 'music/dark-fog.mp3';
+  static const String asset = 'music/incantation.mp3';
 
   /// Quiet enough to sit under the app rather than over it.
   static const double level = 0.32;

@@ -41,6 +41,12 @@ void main() {
 
     final today = DailyDraw.draw(deck, DateTime.now());
     expect(find.text('اقلب الكارت'), findsNothing);
+    // the reading lives on its own screen now: the card offers the way in
+    expect(find.text('اقرا القراءة'), findsOneWidget);
+    expect(find.text(today.reversed ? 'قراءة مقلوبة' : 'قراءة طالعة'), findsNothing);
+
+    await tester.tap(find.text('اقرا القراءة'));
+    await tester.pumpAndSettle();
     expect(find.text(today.card.nameAr), findsWidgets);
     expect(find.text(today.reversed ? 'قراءة مقلوبة' : 'قراءة طالعة'), findsOneWidget);
   });
@@ -62,7 +68,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('اقلب الكارت'), findsNothing);
-    expect(find.text(today.card.nameAr), findsWidgets);
+    expect(find.text('اقرا القراءة'), findsOneWidget);
     expect(find.textContaining('كارت واحد بس في اليوم'), findsOneWidget);
   });
 }

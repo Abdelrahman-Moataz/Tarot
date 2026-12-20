@@ -1,11 +1,11 @@
 {
-    "name": "tarot",
-    "short_name": "tarot",
+    "name": "تاروت",
+    "short_name": "تاروت",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#10131C",
+    "theme_color": "#10131C",
+    "description": "كارت تاروت كل يوم، وقراءة بالمصري لكل كارت.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

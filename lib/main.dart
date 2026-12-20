@@ -1,11 +1,18 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'info.dart';
+
 import 'draw.dart';
+import 'flip_card.dart';
+import 'magician.dart';
+import 'reading_screen.dart';
 import 'models.dart';
 import 'notifications.dart';
+import 'style.dart';
 
 void main() {
   runApp(const TarotApp());
@@ -20,10 +27,10 @@ String arDigits(String input) {
   }).join();
 }
 
-const _ink = Color(0xFFF3EDE3);
-const _gold = Color(0xFFC9A227);
-const _night = Color(0xFF10131C);
-const _night2 = Color(0xFF181D2A);
+const _ink = ink;
+const _gold = gold;
+const _night = night;
+const _night2 = night2;
 
 ThemeData _theme() {
   final base = ThemeData.dark(useMaterial3: true);
@@ -107,98 +114,12 @@ class _ShellState extends State<Shell> {
           selectedIndex: _tab,
           onDestinationSelected: (i) => setState(() => _tab = i),
           destinations: const [
-            NavigationDestination(icon: Icon(Icons.wb_twilight, color: _ink), label: 'النهارده'),
+            NavigationDestination(icon: Icon(Icons.wb_twilight, color: _ink), label: 'النهاردة'),
             NavigationDestination(icon: Icon(Icons.style_outlined, color: _ink), label: 'سبرید'),
             NavigationDestination(icon: Icon(Icons.grid_view_rounded, color: _ink), label: 'الكروت'),
           ],
         ),
       ),
-    );
-  }
-}
-
-/// A card face-down until the reader turns it, then the art with its reading.
-class CardFace extends StatelessWidget {
-  final TarotCard card;
-  final bool reversed;
-  final bool faceDown;
-  final VoidCallback? onTurn;
-  final double width;
-
-  const CardFace({
-    super.key,
-    required this.card,
-    required this.reversed,
-    this.faceDown = false,
-    this.onTurn,
-    this.width = 220,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final height = width * 1.68;
-    return GestureDetector(
-      onTap: faceDown ? onTurn : null,
-      child: Container(
-        width: width,
-        height: height,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 18, offset: Offset(0, 8))],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: faceDown
-            ? Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(colors: [_night2, Color(0xFF242B3D)], begin: Alignment.topRight, end: Alignment.bottomLeft),
-                  border: Border.fromBorderSide(BorderSide(color: _gold, width: 1)),
-                ),
-                child: const Center(
-                  child: Icon(Icons.auto_awesome, color: _gold, size: 34),
-                ),
-              )
-            : RotatedBox(
-                quarterTurns: reversed ? 2 : 0,
-                child: Image.asset(
-                  card.assetPath(),
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stack) => const Center(
-                    child: Icon(Icons.image_not_supported_outlined, color: _gold),
-                  ),
-                ),
-              ),
-      ),
-    );
-  }
-}
-
-class ReadingBlock extends StatelessWidget {
-  final TarotCard card;
-  final bool reversed;
-  final String? label;
-
-  const ReadingBlock({super.key, required this.card, required this.reversed, this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (label != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Text(label!, style: const TextStyle(fontSize: 13, color: _gold, fontWeight: FontWeight.w500)),
-          ),
-        Text(card.nameAr, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 4),
-        Text('${card.nameEn} · ${reversed ? 'مقلوب' : 'طالع'}',
-            style: const TextStyle(fontSize: 12, color: Color(0xFF9AA0B0))),
-        const SizedBox(height: 14),
-        ...card.reading(reversed).split('\n\n').map((p) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(p, style: const TextStyle(fontSize: 16, height: 1.9)),
-            )),
-      ],
     );
   }
 }
@@ -211,6 +132,7 @@ class DailyScreen extends StatefulWidget {
 }
 
 class _DailyScreenState extends State<DailyScreen> {
+  final _cardKey = GlobalKey<FlipCardState>();
   bool _drawn = false;
   late DrawnCard _today;
   int? _hour;
@@ -262,7 +184,7 @@ class _DailyScreenState extends State<DailyScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('نفكرك بكارت النهارده؟',
+            const Text('نفكرك بكارت النهاردة؟',
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             const Text(
@@ -374,27 +296,70 @@ class _DailyScreenState extends State<DailyScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
       children: [
-        const Text('كارت النهارده', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+        Row(
+          children: [
+            const Expanded(
+              child: Text('كارت النهاردة', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+            ),
+            IconButton(
+              tooltip: 'معلومات',
+              icon: const Icon(Icons.info_outline, color: Color(0xFF9AA0B0), size: 22),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const InfoScreen()),
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 4),
         Text(arDigits(DailyDraw.dateKey(DateTime.now())), style: const TextStyle(fontSize: 12, color: Color(0xFF9AA0B0))),
         const SizedBox(height: 24),
-        Center(child: CardFace(card: _today.card, reversed: _today.reversed, faceDown: !_drawn, onTurn: _turn, width: 210)),
+        Center(
+          child: FlipCard(
+            key: _cardKey,
+            card: _today.card,
+            reversed: _today.reversed,
+            width: 240,
+            revealed: _drawn,
+            onRevealed: _turn,
+          ),
+        ),
         const SizedBox(height: 18),
         if (!_drawn)
           Center(
-            child: FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: _night),
-              onPressed: _turn,
-              child: const Text('اقلب الكارت', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700)),
+            child: GestureDetector(
+              onTap: () => _cardKey.currentState?.flip(),
+              behavior: HitTestBehavior.opaque,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                child: Text('اقلب الكارت',
+                    style: TextStyle(
+                        fontFamily: 'Tajawal',
+                        fontSize: 15,
+                        color: _gold,
+                        fontWeight: FontWeight.w700)),
+              ),
             ),
           )
-        else ...[
-          const SizedBox(height: 10),
-          ReadingBlock(card: _today.card, reversed: _today.reversed),
-          const SizedBox(height: 20),
-          const Text('كارت واحد بس في اليوم. كارت بكرة هييجي بعد نص الليل.',
-              style: TextStyle(fontSize: 12, color: Color(0xFF9AA0B0))),
-        ],
+        else
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 460),
+            curve: Curves.easeOutCubic,
+            builder: (context, t, child) => Opacity(
+              opacity: t,
+              child: Transform.translate(offset: Offset(0, 16 * (1 - t)), child: child),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 10),
+                ReadButton(card: _today.card, reversed: _today.reversed),
+                const SizedBox(height: 20),
+                const Text('كارت واحد بس في اليوم. كارت بكرة هييجي بعد نص الليل.',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF9AA0B0))),
+              ],
+            ),
+          ),
         if (Reminders.supported) ...[
           const SizedBox(height: 24),
           const Divider(color: Color(0xFF2A3040)),
@@ -431,7 +396,7 @@ class _DailyScreenState extends State<DailyScreen> {
                 ),
                 TextButton(
                   onPressed: _pickReminder,
-                  child: Text(_hour == null ? 'اختار وقت' : 'تغيير',
+                  child: Text(_hour == null ? 'اختار الوقت' : 'تغيير',
                       style: const TextStyle(fontFamily: 'Tajawal', color: _gold)),
                 ),
               ],
@@ -451,61 +416,264 @@ class SpreadScreen extends StatefulWidget {
   State<SpreadScreen> createState() => _SpreadScreenState();
 }
 
-class _SpreadScreenState extends State<SpreadScreen> {
+class _SpreadScreenState extends State<SpreadScreen> with TickerProviderStateMixin {
   List<DrawnCard>? _spread;
+  int _laid = 0;
+  int _drawingIndex = -1;
+
+  final _playKey = GlobalKey();
+  final _ballKey = GlobalKey();
+  final _slotKeys = List.generate(3, (_) => GlobalKey());
+
+  late final AnimationController _draw = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 780),
+  );
+  late final AnimationController _reveal = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
 
   @override
   void initState() {
     super.initState();
     if (widget.autoLay) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        setState(() => _spread = Spread.lay(widget.deck, 3));
+        setState(() {
+          _spread = Spread.lay(widget.deck, 3);
+          _laid = 3;
+        });
+        _reveal.value = 1;
       });
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+  void dispose() {
+    _draw.dispose();
+    _reveal.dispose();
+    super.dispose();
+  }
+
+  void _tap() {
+    if (_laid >= 3 || _drawingIndex >= 0) return;
+    if (!kIsWeb) HapticFeedback.mediumImpact();
+    _drawCard();
+  }
+
+  /// One tap on the ball draws exactly one card: it comes up out of the ball,
+  /// travels to the next empty slot, and turns itself when it lands.
+  Future<void> _drawCard() async {
+    setState(() {
+      _spread ??= Spread.lay(widget.deck, 3);
+      _drawingIndex = _laid;
+    });
+    await _draw.forward(from: 0);
+    if (!mounted) return;
+    if (!kIsWeb) HapticFeedback.lightImpact();
+    setState(() {
+      _laid += 1;
+      _drawingIndex = -1;
+    });
+    if (_laid == 3) _reveal.forward();
+  }
+
+  Rect? _rectInPlay(GlobalKey key) {
+    final play = _playKey.currentContext?.findRenderObject() as RenderBox?;
+    final box = key.currentContext?.findRenderObject() as RenderBox?;
+    if (play == null || box == null) return null;
+    final topLeft = play.globalToLocal(box.localToGlobal(Offset.zero));
+    return topLeft & box.size;
+  }
+
+  Widget _slots(double slotW, double slotH) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('سبرید تلات كروت', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 6),
-        const Text('الماضي، الحاضر، المستقبل. اسحب مرة واحدة، والسبرید بيفضل زي ما هو.',
-            style: TextStyle(fontSize: 14, color: Color(0xFF9AA0B0), height: 1.6)),
-        const SizedBox(height: 20),
-        if (_spread == null)
-          Center(
-            child: FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: _night),
-              onPressed: () => setState(() => _spread = Spread.lay(widget.deck, 3)),
-              child: const Text('اسحب تلات كروت', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w700)),
-            ),
-          )
-        else ...[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            crossAxisAlignment: CrossAxisAlignment.start,
+        for (var i = 0; i < 3; i++)
+          Column(
             children: [
-              for (var i = 0; i < _spread!.length; i++)
-                Column(children: [
-                  CardFace(card: _spread![i].card, reversed: _spread![i].reversed, width: 104),
-                  const SizedBox(height: 6),
-                  Text(Spread.positions[i], style: const TextStyle(fontSize: 12, color: _gold)),
-                ]),
+              SizedBox(
+                width: slotW,
+                height: slotH,
+                child: KeyedSubtree(
+                  key: _slotKeys[i],
+                  child: (_spread != null && i < _laid)
+                      ? FlipCard(
+                          key: ValueKey('slot-$i'),
+                          card: _spread![i].card,
+                          reversed: _spread![i].reversed,
+                          width: slotW,
+                          autoStart: true,
+                        )
+                      : _EmptySlot(width: slotW),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(Spread.positions[i], style: const TextStyle(fontSize: 12, color: _gold)),
             ],
           ),
-          const SizedBox(height: 24),
-          for (var i = 0; i < _spread!.length; i++) ...[
-            SpreadEntry(
-              card: _spread![i].card,
-              reversed: _spread![i].reversed,
-              position: Spread.positions[i],
-            ),
-            const Divider(color: Color(0xFF2A3040), height: 32),
-          ],
-        ],
       ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenH = MediaQuery.of(context).size.height;
+    final magH = (screenH * 0.30).clamp(150.0, 260.0).toDouble();
+    const slotW = 104.0;
+    final slotH = slotW * 1.68;
+
+    // The magician is pinned to the bottom of the screen, not to the end of the
+    // list: with no cards laid yet the list is short, and a magician that
+    // floats up at two thirds of the screen leaves the bottom third empty.
+    // The card's flight starts from the ball's own rect, so it works the same
+    // whether the ball sits inside the list or over it.
+    return Stack(
+      key: _playKey,
+      clipBehavior: Clip.none,
+      children: [
+        Column(
+          children: [
+            Expanded(
+              child: Column(
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('سبرید تلات كروت', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+                        SizedBox(height: 6),
+                        Text('الماضي، الحاضر، المستقبل. دوس على الكورة، وكارت واحد بس هيطلع منها في كل مرة.',
+                            style: TextStyle(fontSize: 14, color: Color(0xFF9AA0B0), height: 1.6)),
+                      ],
+                    ),
+                  ),
+                  if (_laid < 3)
+                    Expanded(
+                      child: Center(
+                        child: SizedBox(
+                          height: slotH + 34,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: _slots(slotW, slotH),
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: SizedBox(height: slotH + 34, child: _slots(slotW, slotH)),
+                    ),
+                  if (_laid == 3)
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                        children: [
+                          for (var i = 0; i < _spread!.length; i++)
+                            FadeTransition(
+                              opacity: CurvedAnimation(
+                                parent: _reveal,
+                                curve: Interval(i * 0.22, (i * 0.22 + 0.55).clamp(0.0, 1.0), curve: Curves.easeOut),
+                              ),
+                              child: SlideTransition(
+                                position: Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero).animate(
+                                  CurvedAnimation(
+                                    parent: _reveal,
+                                    curve: Interval(
+                                        i * 0.22, (i * 0.22 + 0.55).clamp(0.0, 1.0), curve: Curves.easeOutCubic),
+                                  ),
+                                ),
+                                child: Column(
+                                  children: [
+                                    SpreadEntry(
+                                      card: _spread![i].card,
+                                      reversed: _spread![i].reversed,
+                                      position: Spread.positions[i],
+                                    ),
+                                    const Divider(color: Color(0xFF2A3040), height: 32),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: magH,
+              child: KeyedSubtree(
+                key: _ballKey,
+                child: AnimatedBuilder(
+                  animation: _draw,
+                  builder: (context, _) => MagicianBall(
+                    height: magH,
+                    draw: _drawingIndex >= 0 ? _draw.value : 0,
+                    onTap: _laid < 3 ? _tap : null,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        // the card on its way out of the ball
+        AnimatedBuilder(
+          animation: _draw,
+          builder: (context, _) {
+            if (_drawingIndex < 0) return const SizedBox.shrink();
+            final from = _rectInPlay(_ballKey);
+            final to = _rectInPlay(_slotKeys[_drawingIndex]);
+            if (from == null || to == null) return const SizedBox.shrink();
+            final t = Curves.easeOutCubic.transform(_draw.value);
+            final startCenter = Offset(from.center.dx, from.top + from.height * MagicianBall.ballYFactor);
+            final endCenter = to.center;
+            final center = Offset.lerp(startCenter, endCenter, t)!;
+            final scale = 0.16 + 0.84 * t;
+            final w = slotW * scale;
+            final h = slotH * scale;
+            return Positioned(
+              left: center.dx - w / 2,
+              top: center.dy - h / 2,
+              width: w,
+              height: h,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: (0.25 + 0.75 * t).clamp(0.0, 1.0),
+                  child: Transform.rotate(
+                    angle: (1 - t) * 0.18,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12 * scale),
+                      child: const CardBack(iconSize: 18),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// The slot a card will land in: the shape of a card, and nothing else.
+class _EmptySlot extends StatelessWidget {
+  final double width;
+  const _EmptySlot({required this.width});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: hair, width: 1),
+        color: night2.withValues(alpha: 0.35),
+      ),
     );
   }
 }
@@ -545,10 +713,7 @@ class SpreadEntry extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 14),
-        ...card.reading(reversed).split('\n\n').map((p) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(p, style: const TextStyle(fontSize: 16, height: 1.9)),
-            )),
+        ReadButton(card: card, reversed: reversed, position: position),
       ],
     );
   }
@@ -627,7 +792,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          ReadingBlock(card: widget.card, reversed: _reversed),
+          ReadButton(card: widget.card, reversed: _reversed),
           const SizedBox(height: 24),
           Text(widget.card.themesAr.join(' · '),
               style: const TextStyle(fontSize: 13, color: Color(0xFF9AA0B0))),
@@ -645,6 +810,10 @@ class LandingScreen extends StatelessWidget {
   /// Filled in when the APK release exists; until then the button says so
   /// rather than pointing at a link that does not resolve.
   static const String apkUrl = String.fromEnvironment('APK_URL');
+
+  /// The 32-bit build, for phones that cannot take the arm64 one. Empty until
+  /// the release carries it, and the link stays hidden until then.
+  static const String apkUrl32 = String.fromEnvironment('APK_URL_32');
 
   @override
   Widget build(BuildContext context) {
@@ -667,7 +836,7 @@ class LandingScreen extends StatelessWidget {
                     style: TextStyle(fontSize: 16, height: 1.8, color: Color(0xFFC9CBD6)),
                   ),
                   const SizedBox(height: 28),
-                  _step('١', 'اسحب كارت النهارده', 'كارت واحد في اليوم، وبيتغير بعد نص الليل. مش هتقدر تسحب تاني.'),
+                  _step('١', 'اسحب كارت النهاردة', 'كارت واحد في اليوم، وبيتغير بعد نص الليل. مش هتقدر تسحب تاني.'),
                   _step('٢', 'أو اسحب سبرید تلات كروت', 'الماضي، الحاضر، المستقبل. السبرید بيفضل زي ما هو.'),
                   _step('٣', 'اقرا القراءة', 'كل كارت ليه قراءة مختلفة طالع ومقلوب.'),
                   const SizedBox(height: 32),
@@ -703,14 +872,46 @@ class LandingScreen extends StatelessWidget {
                               ),
                       icon: const Icon(Icons.android, size: 20),
                       label: Text(
-                        apkUrl.isEmpty ? 'نسخة الأندرويد قريباً' : 'نزّل نسخة الأندرويد',
+                        apkUrl.isEmpty ? 'نسخة الأندرويد قريب' : 'نزّل نسخة الأندرويد',
                         style: const TextStyle(fontFamily: 'Tajawal', fontSize: 15),
                       ),
                     ),
                   ),
+                  if (apkUrl32.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Center(
+                      child: TextButton(
+                        onPressed: () => launchUrl(
+                          Uri.parse(apkUrl32),
+                          mode: LaunchMode.externalApplication,
+                        ),
+                        child: const Text('موبايل قديم؟ النسخة الخفيفة',
+                            style: TextStyle(fontFamily: 'Tajawal', fontSize: 12, color: Color(0xFF9AA0B0))),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 26),
                   const Text('مجاني، من غير إعلانات، ومن غير حساب.',
                       style: TextStyle(fontSize: 12, color: Color(0xFF9AA0B0))),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const PrivacyScreen()),
+                        ),
+                        child: const Text('الخصوصية',
+                            style: TextStyle(fontFamily: 'Tajawal', fontSize: 12, color: Color(0xFF9AA0B0))),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const AboutScreen()),
+                        ),
+                        child: const Text('عن التطبيق',
+                            style: TextStyle(fontFamily: 'Tajawal', fontSize: 12, color: Color(0xFF9AA0B0))),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),

@@ -655,15 +655,24 @@ class _SpreadScreenState extends State<SpreadScreen> with TickerProviderStateMix
                       ),
                     )
                   else
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: SizedBox(height: slotH + 92, child: _slots(slotW, slotH)),
-                    ),
-                  if (_laid == 3)
+                    // The laid spread and the reading under it share one
+                    // scroll view that takes its height from its content.
+                    //
+                    // Given an Expanded of its own, the reading block was
+                    // handed whatever height was left over once the header,
+                    // the question field, the cards and the magician had taken
+                    // theirs - and on a shorter phone that was less than the
+                    // button's own height, so the button was clipped down to a
+                    // thin empty bar. Nothing is clipped here: the button keeps
+                    // its height, the dead space that used to sit between the
+                    // cards and the button is gone, and the screen scrolls
+                    // when it has to.
                     Expanded(
                       child: ListView(
-                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                         children: [
+                          _slots(slotW, slotH),
+                          const SizedBox(height: 18),
                           _SpreadReading(
                             busy: _readingBusy,
                             result: _reading,
@@ -1015,9 +1024,14 @@ class _SpreadReading extends StatelessWidget {
         color: gold.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
+          key: const Key('spread-read-button'),
           borderRadius: BorderRadius.circular(14),
           onTap: onRead,
           child: Container(
+            // A tap target is never allowed to shrink below this, whatever
+            // space the screen has left for it.
+            constraints: const BoxConstraints(minHeight: 52),
+            alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 18),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),

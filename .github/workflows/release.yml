@@ -38,15 +38,26 @@ jobs:
         run: |
           V=$(sed -n 's/^version: *//p' pubspec.yaml | cut -d+ -f1)
           echo "name=$V" >> "$GITHUB_OUTPUT"
-      - run: flutter build apk --release
-      - name: Publish APK to the latest-apk release
+      # One APK per architecture: a phone downloads only its own engine, not
+      # three. The arm64 build is what almost every phone takes.
+      - run: flutter build apk --release --split-per-abi
+      - name: Name the split APKs
+        run: |
+          mkdir -p dist
+          # The arm64 build keeps the asset name the download link already
+          # uses, so the link people have does not change.
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/app-release.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk dist/app-armeabi-v7a-release.apk
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk dist/app-x86_64-release.apk
+          ls -l dist
+      - name: Publish the APKs to the latest-apk release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-apk
           name: latest-apk
-          files: build/app/outputs/flutter-apk/app-release.apk
+          files: dist/*.apk
           fail_on_unmatched_files: true
-      - name: Publish the same APK as its own versioned release
+      - name: Publish the same APKs as their own versioned release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.name }}
@@ -54,7 +65,7 @@ jobs:
           body: |
             تاروت ${{ steps.version.outputs.name }}
             نزّل app-release.apk من تحت. بيثبت فوق النسخة القديمة من غير ما تشيلها.
-          files: build/app/outputs/flutter-apk/app-release.apk
+          files: dist/*.apk
           fail_on_unmatched_files: true
 
   web:

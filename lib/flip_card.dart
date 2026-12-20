@@ -95,6 +95,11 @@ class FlipCard extends StatefulWidget {
 
   final VoidCallback? onRevealed;
 
+  /// Called when the card is already face up and is tapped. The card is the
+  /// target: its own detector takes the tap, so a wrapping detector would
+  /// never see it.
+  final VoidCallback? onOpen;
+
   const FlipCard({
     super.key,
     required this.card,
@@ -103,6 +108,7 @@ class FlipCard extends StatefulWidget {
     this.revealed = false,
     this.autoStart = false,
     this.onRevealed,
+    this.onOpen,
   });
 
   @override
@@ -163,11 +169,22 @@ class FlipCardState extends State<FlipCard> with SingleTickerProviderStateMixin 
   @override
   Widget build(BuildContext context) {
     final height = widget.width * 1.68;
+    // Opaque: the card's own bounds are the target. A card turned face up is
+    // drawn through a 180-degree rotateY transform, and a tap cannot be mapped
+    // back through it, so the detector has to take the tap itself rather than
+    // defer to the painted child.
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTapDown: (_) => setState(() => _pressed = true),
       onTapCancel: () => setState(() => _pressed = false),
       onTapUp: (_) => setState(() => _pressed = false),
-      onTap: _isUp ? null : _flip,
+      onTap: () {
+        if (_isUp) {
+          widget.onOpen?.call();
+        } else {
+          _flip();
+        }
+      },
       child: AnimatedScale(
         scale: _pressed ? 0.965 : 1,
         duration: const Duration(milliseconds: 110),

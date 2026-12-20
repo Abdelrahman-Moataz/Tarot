@@ -9,6 +9,7 @@ import 'info.dart';
 import 'draw.dart';
 import 'flip_card.dart';
 import 'magician.dart';
+import 'reader.dart';
 import 'reading_screen.dart';
 import 'models.dart';
 import 'notifications.dart';
@@ -32,7 +33,7 @@ const _gold = gold;
 const _night = night;
 const _night2 = night2;
 
-ThemeData _theme() {
+ThemeData tarotTheme() {
   final base = ThemeData.dark(useMaterial3: true);
   return base.copyWith(
     scaffoldBackgroundColor: _night,
@@ -55,7 +56,7 @@ class TarotApp extends StatelessWidget {
     return MaterialApp(
       title: 'تاروت',
       debugShowCheckedModeBanner: false,
-      theme: _theme(),
+      theme: tarotTheme(),
       locale: const Locale('ar'),
       builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
       home: kIsWeb
@@ -102,24 +103,7 @@ class _ShellState extends State<Shell> {
     ];
     return Scaffold(
       body: SafeArea(child: IndexedStack(index: _tab, children: pages)),
-      bottomNavigationBar: NavigationBarTheme(
-        data: NavigationBarThemeData(
-          backgroundColor: _night2,
-          indicatorColor: _gold.withValues(alpha: 0.18),
-          labelTextStyle: WidgetStateProperty.all(
-            const TextStyle(fontFamily: 'Tajawal', fontSize: 12, color: _ink),
-          ),
-        ),
-        child: NavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: (i) => setState(() => _tab = i),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.wb_twilight, color: _ink), label: 'النهاردة'),
-            NavigationDestination(icon: Icon(Icons.style_outlined, color: _ink), label: 'سبرید'),
-            NavigationDestination(icon: Icon(Icons.grid_view_rounded, color: _ink), label: 'الكروت'),
-          ],
-        ),
-      ),
+      bottomNavigationBar: TarotNavBar(index: _tab, onSelect: (i) => setState(() => _tab = i)),
     );
   }
 }
@@ -419,6 +403,27 @@ class SpreadScreen extends StatefulWidget {
 class _SpreadScreenState extends State<SpreadScreen> with TickerProviderStateMixin {
   List<DrawnCard>? _spread;
   int _laid = 0;
+  final _question = TextEditingController();
+  ReaderResult? _reading;
+  bool _readingBusy = false;
+
+  Future<void> _readSpread() async {
+    if (_spread == null || _readingBusy) return;
+    setState(() {
+      _readingBusy = true;
+      _reading = null;
+    });
+    final cards = [
+      for (var i = 0; i < _spread!.length; i++)
+        ReaderCard(position: Spread.positions[i], card: _spread![i].card, reversed: _spread![i].reversed),
+    ];
+    final result = await Reader.read(question: _question.text, cards: cards);
+    if (!mounted) return;
+    setState(() {
+      _reading = result;
+      _readingBusy = false;
+    });
+  }
   int _drawingIndex = -1;
 
   final _playKey = GlobalKey();
@@ -429,11 +434,6 @@ class _SpreadScreenState extends State<SpreadScreen> with TickerProviderStateMix
     vsync: this,
     duration: const Duration(milliseconds: 780),
   );
-  late final AnimationController _reveal = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  );
-
   @override
   void initState() {
     super.initState();
@@ -443,15 +443,14 @@ class _SpreadScreenState extends State<SpreadScreen> with TickerProviderStateMix
           _spread = Spread.lay(widget.deck, 3);
           _laid = 3;
         });
-        _reveal.value = 1;
       });
     }
   }
 
   @override
   void dispose() {
+    _question.dispose();
     _draw.dispose();
-    _reveal.dispose();
     super.dispose();
   }
 
@@ -475,7 +474,6 @@ class _SpreadScreenState extends State<SpreadScreen> with TickerProviderStateMix
       _laid += 1;
       _drawingIndex = -1;
     });
-    if (_laid == 3) _reveal.forward();
   }
 
   Rect? _rectInPlay(GlobalKey key) {
@@ -492,27 +490,40 @@ class _SpreadScreenState extends State<SpreadScreen> with TickerProviderStateMix
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (var i = 0; i < 3; i++)
-          Column(
-            children: [
-              SizedBox(
-                width: slotW,
-                height: slotH,
-                child: KeyedSubtree(
-                  key: _slotKeys[i],
-                  child: (_spread != null && i < _laid)
-                      ? FlipCard(
-                          key: ValueKey('slot-$i'),
-                          card: _spread![i].card,
-                          reversed: _spread![i].reversed,
-                          width: slotW,
-                          autoStart: true,
-                        )
-                      : _EmptySlot(width: slotW),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(Spread.positions[i], style: const TextStyle(fontSize: 12, color: _gold)),
-            ],
+          SizedBox(
+            width: slotW,
+            height: slotH,
+            child: KeyedSubtree(
+              key: _slotKeys[i],
+              child: (_spread != null && i < _laid)
+                  ? Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: SuitColour.of(_spread![i].card), width: 2),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: FlipCard(
+                            key: ValueKey('slot-$i'),
+                            card: _spread![i].card,
+                            reversed: _spread![i].reversed,
+                            width: slotW - 10,
+                            autoStart: true,
+                            onOpen: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => ReadingScreen(
+                                  card: _spread![i].card,
+                                  reversed: _spread![i].reversed,
+                                  position: Spread.positions[i],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                  : _EmptySlot(width: slotW),
+            ),
           ),
       ],
     );
@@ -544,11 +555,37 @@ class _SpreadScreenState extends State<SpreadScreen> with TickerProviderStateMix
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('سبرید تلات كروت', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+                        Text('تلات كروت', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
                         SizedBox(height: 6),
                         Text('الماضي، الحاضر، المستقبل. دوس على الكورة، وكارت واحد بس هيطلع منها في كل مرة.',
                             style: TextStyle(fontSize: 14, color: Color(0xFF9AA0B0), height: 1.6)),
                       ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                    child: TextField(
+                      controller: _question,
+                      textDirection: TextDirection.rtl,
+                      maxLength: 200,
+                      style: const TextStyle(fontSize: 16),
+                      decoration: InputDecoration(
+                        hintText: 'سؤالك؟ (اختياري) — التلاتة هيجاوبوا عليه',
+                        hintStyle: const TextStyle(fontSize: 15, color: muted),
+                        counterText: '',
+                        isDense: true,
+                        filled: true,
+                        fillColor: night2,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: hair),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: hair),
+                        ),
+                      ),
                     ),
                   ),
                   if (_laid < 3)
@@ -573,32 +610,19 @@ class _SpreadScreenState extends State<SpreadScreen> with TickerProviderStateMix
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
                         children: [
-                          for (var i = 0; i < _spread!.length; i++)
-                            FadeTransition(
-                              opacity: CurvedAnimation(
-                                parent: _reveal,
-                                curve: Interval(i * 0.22, (i * 0.22 + 0.55).clamp(0.0, 1.0), curve: Curves.easeOut),
-                              ),
-                              child: SlideTransition(
-                                position: Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero).animate(
-                                  CurvedAnimation(
-                                    parent: _reveal,
-                                    curve: Interval(
-                                        i * 0.22, (i * 0.22 + 0.55).clamp(0.0, 1.0), curve: Curves.easeOutCubic),
-                                  ),
+                          _SpreadReading(
+                            busy: _readingBusy,
+                            result: _reading,
+                            cards: [
+                              for (var i = 0; i < _spread!.length; i++)
+                                ReaderCard(
+                                  position: Spread.positions[i],
+                                  card: _spread![i].card,
+                                  reversed: _spread![i].reversed,
                                 ),
-                                child: Column(
-                                  children: [
-                                    SpreadEntry(
-                                      card: _spread![i].card,
-                                      reversed: _spread![i].reversed,
-                                      position: Spread.positions[i],
-                                    ),
-                                    const Divider(color: Color(0xFF2A3040), height: 32),
-                                  ],
-                                ),
-                              ),
-                            ),
+                            ],
+                            onRead: _readSpread,
+                          ),
                         ],
                       ),
                     ),
@@ -674,47 +698,6 @@ class _EmptySlot extends StatelessWidget {
         border: Border.all(color: hair, width: 1),
         color: night2.withValues(alpha: 0.35),
       ),
-    );
-  }
-}
-
-/// One position of the spread: the card at a size where the art reads, then
-/// the reading for that position.
-class SpreadEntry extends StatelessWidget {
-  final TarotCard card;
-  final bool reversed;
-  final String position;
-
-  const SpreadEntry({super.key, required this.card, required this.reversed, required this.position});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CardFace(card: card, reversed: reversed, width: 118),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(position, style: const TextStyle(fontSize: 13, color: _gold, fontWeight: FontWeight.w500)),
-                  const SizedBox(height: 6),
-                  Text(card.nameAr, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 4),
-                  Text('${card.nameEn} · ${reversed ? 'مقلوب' : 'طالع'}',
-                      style: const TextStyle(fontSize: 12, color: Color(0xFF9AA0B0))),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        ReadButton(card: card, reversed: reversed, position: position),
-      ],
     );
   }
 }
@@ -837,7 +820,7 @@ class LandingScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 28),
                   _step('١', 'اسحب كارت النهاردة', 'كارت واحد في اليوم، وبيتغير بعد نص الليل. مش هتقدر تسحب تاني.'),
-                  _step('٢', 'أو اسحب سبرید تلات كروت', 'الماضي، الحاضر، المستقبل. السبرید بيفضل زي ما هو.'),
+                  _step('٢', 'أو اسحب تلات كروت', 'الماضي، الحاضر، المستقبل. التلات كروت بيفضلوا زي ما هم.'),
                   _step('٣', 'اقرا القراءة', 'كل كارت ليه قراءة مختلفة طالع ومقلوب.'),
                   const SizedBox(height: 32),
                   SizedBox(
@@ -950,4 +933,150 @@ class LandingScreen extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// The spread read as one answer, or an honest no.
+///
+/// When the chain is down the block prints the three card readings it was
+/// given, word for word, instead of a paragraph: the reader never fills the
+/// space with something invented, and the person still has the three written
+/// readings they already trust.
+class _SpreadReading extends StatelessWidget {
+  final bool busy;
+  final ReaderResult? result;
+  final List<ReaderCard> cards;
+  final VoidCallback onRead;
+
+  const _SpreadReading({
+    required this.busy,
+    required this.result,
+    required this.cards,
+    required this.onRead,
+  });
+
+  Widget _action(String label) {
+    return SizedBox(
+      width: double.infinity,
+      child: Material(
+        color: gold.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onRead,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: gold.withValues(alpha: 0.55)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: gold)),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.auto_awesome, color: gold, size: 18),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = result;
+    if (busy) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 18),
+        child: Row(
+          children: [
+            SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: gold)),
+            SizedBox(width: 12),
+            Flexible(child: Text('بقرا التلاتة مع بعض…', style: TextStyle(fontSize: 16, color: muted))),
+          ],
+        ),
+      );
+    }
+    if (r is ReaderOk) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('القراءة الكاملة',
+              style: TextStyle(fontSize: 15, color: gold, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 12),
+          Text(r.reading, style: const TextStyle(fontSize: 19, height: 1.85, color: Color(0xFFEDEEF3))),
+          const SizedBox(height: 8),
+          TextButton(onPressed: onRead, child: const Text('اقراها تاني', style: TextStyle(fontSize: 14))),
+        ],
+      );
+    }
+    if (r is ReaderDown) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'القراءة الكاملة مش متاحة دلوقتي. دي قراءة كل كارت زي ما هي:',
+            style: TextStyle(fontSize: 15, color: muted, height: 1.6),
+          ),
+          const SizedBox(height: 16),
+          for (final c in cards) ...[
+            Text('${c.position} · ${c.card.nameAr}',
+                style: TextStyle(fontSize: 15, color: SuitColour.of(c.card), fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text(c.card.reading(c.reversed),
+                style: TextStyle(fontSize: 17, height: 1.8, color: SuitColour.inkOf(c.card))),
+            const SizedBox(height: 16),
+          ],
+          _action('حاول تاني'),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _action('اقرا التلاتة'),
+        const SizedBox(height: 8),
+        const Text(
+          'القراءة الكاملة بتوصل الكروت التلاتة بسؤالك في إجابة واحدة.',
+          style: TextStyle(fontSize: 13, color: muted, height: 1.6),
+        ),
+      ],
+    );
+  }
+}
+
+/// The bottom bar, on its own so the real one can be captured and read.
+class TarotNavBar extends StatelessWidget {
+  final int index;
+  final ValueChanged<int> onSelect;
+  const TarotNavBar({super.key, required this.index, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context) {
+    return NavigationBarTheme(
+      data: NavigationBarThemeData(
+        backgroundColor: _night2,
+        indicatorColor: _gold.withValues(alpha: 0.18),
+        labelTextStyle: WidgetStateProperty.all(
+          const TextStyle(fontFamily: 'Tajawal', fontSize: 12, color: _ink),
+        ),
+      ),
+      child: NavigationBar(
+        selectedIndex: index,
+        onDestinationSelected: onSelect,
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.wb_twilight, color: _ink), label: 'النهاردة'),
+          NavigationDestination(icon: Icon(Icons.style_outlined, color: _ink), label: 'تلات كروت'),
+          NavigationDestination(icon: Icon(Icons.grid_view_rounded, color: _ink), label: 'الكروت'),
+        ],
+      ),
+    );
+  }
 }

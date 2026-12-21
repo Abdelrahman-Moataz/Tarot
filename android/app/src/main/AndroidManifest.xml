@@ -1,5 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- The reader calls the tarot-reading function over HTTPS. Flutter puts
          this permission only in the debug and profile manifests, so a
          release build without this line has no network at all. -->
@@ -7,12 +6,14 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
-    <!-- Never. The reminder is scheduled inexactly, so the app has no reason
-         to hold these, and holding them is what puts an "Alarms and reminders"
-         toggle in front of him that will not move. Removed by name so a plugin
-         or a future dependency cannot slip them back into the merged manifest. -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove"/>
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" tools:node="remove"/>
+    <!-- No SCHEDULE_EXACT_ALARM and no USE_EXACT_ALARM, on purpose. The
+         reminder is scheduled inexactly, so the app has no reason to hold
+         either, and holding one is what puts an "Alarms and reminders" toggle
+         in front of him that will not move. Do not add them: a tools:node
+         "remove" here fails the merge when no other manifest declares them,
+         so the check lives in the build instead - the CI step "The reminder
+         asks for nothing it cannot get" reads the permissions back out of the
+         built APK and fails if either one ever appears. -->
     <application
         android:label="تاروت"
         android:name="${applicationName}"

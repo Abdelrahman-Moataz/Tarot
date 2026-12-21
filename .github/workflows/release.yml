@@ -43,6 +43,22 @@ jobs:
       - run: flutter build apk --release --split-per-abi
           --dart-define=READER_URL=https://jvqjgymftnohgbbcxkoo.supabase.co/functions/v1/tarot-reading
           --dart-define=READER_KEY=sb_publishable_7Ihrd4QdbObH8khgUSqlKQ_IVwfsQEO
+      # The reminder is scheduled inexactly, so the app must never hold an
+      # exact-alarm permission: asking for one is what put an "Alarms and
+      # reminders" toggle in front of him that Android would not let him turn
+      # on. Read the permissions back out of the APK itself, not the source.
+      - name: The reminder asks for nothing it cannot get
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
+          APK=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          "$BT/aapt2" dump permissions "$APK" | tee /tmp/perms.txt
+          if grep -qE 'SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM' /tmp/perms.txt; then
+            echo "::error::the APK asks for an exact-alarm permission it cannot get"
+            exit 1
+          fi
+          grep -q 'android.permission.POST_NOTIFICATIONS' /tmp/perms.txt
+          grep -q 'android.permission.INTERNET' /tmp/perms.txt
       - name: Name the split APKs
         run: |
           mkdir -p dist

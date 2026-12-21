@@ -17,14 +17,12 @@ void main() {
   // would not move: the app asked for exact alarms, which Android will not
   // grant for this, and the reminder never needed them. These two hold the
   // app to asking for the notification permission and nothing else.
-  test('no exact-alarm permission is granted to the app', () {
+  test('the manifest grants no exact-alarm permission', () {
     final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
     for (final perm in ['SCHEDULE_EXACT_ALARM', 'USE_EXACT_ALARM']) {
-      final lines = manifest.split('\n').where((l) => l.contains(perm)).toList();
-      for (final line in lines) {
-        expect(line.contains('tools:node="remove"'), isTrue,
-            reason: '$perm may only appear as a removal, not as a grant');
-      }
+      expect(manifest.contains('android:name="android.permission.$perm"'), isFalse,
+          reason: '$perm must never be requested: the reminder is inexact and '
+              'the special-access page is a dead end for this app');
     }
   });
 

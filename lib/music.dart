@@ -34,13 +34,14 @@ class PlayerEngine implements MusicEngine {
   Future<void> dispose() => _player.dispose();
 }
 
-/// The soundtrack: one calm track, looped, quiet, and off until the first tap.
+/// The soundtrack: one calm track, looped, quiet, and off until it is asked
+/// for.
 ///
-/// It waits for a tap because a browser will not start audio before the page
-/// has been touched, and because a phone that starts playing the moment it
-/// opens is not a calm thing. The player lives here rather than on a screen,
-/// so moving between the cards, the spread and a single reading never
-/// interrupts it.
+/// It used to start on the first tap anywhere in the app, which meant a 4.8MB
+/// download on the way to the first card. Nothing about opening the app needs
+/// audio: the speaker in the corner is the only thing that fetches it now, and
+/// tapping it is also the user gesture a browser needs before it will play
+/// anything at all.
 class Music {
   static const String asset = 'music/incantation.mp3';
 
@@ -49,29 +50,30 @@ class Music {
 
   static MusicEngine engine = PlayerEngine();
 
-  static final ValueNotifier<bool> muted = ValueNotifier<bool>(false);
+  /// True while the music is audible. False is the state the app opens in.
+  static final ValueNotifier<bool> playing = ValueNotifier<bool>(false);
 
   static bool _started = false;
   static bool get started => _started;
 
-  /// Called on every pointer down in the app; only the first one starts the
-  /// music. A failure is swallowed on purpose: no sound is better than a
-  /// crash over a soundtrack.
-  static Future<void> start() async {
-    if (_started) return;
-    _started = true;
-    try {
-      await engine.start(asset);
-      if (muted.value) await engine.setMuted(true);
-    } catch (e) {
-      debugPrint('music: could not start: $e');
+  /// The speaker: the first tap fetches the track and plays it, later taps
+  /// mute and unmute it. A failure is swallowed on purpose: no sound is
+  /// better than a crash over a soundtrack.
+  static Future<void> toggle() async {
+    if (!_started) {
+      _started = true;
+      playing.value = true;
+      try {
+        await engine.start(asset);
+      } catch (e) {
+        debugPrint('music: could not start: $e');
+        playing.value = false;
+      }
+      return;
     }
-  }
-
-  static Future<void> toggleMute() async {
-    muted.value = !muted.value;
+    playing.value = !playing.value;
     try {
-      await engine.setMuted(muted.value);
+      await engine.setMuted(!playing.value);
     } catch (e) {
       debugPrint('music: could not set volume: $e');
     }
@@ -81,7 +83,7 @@ class Music {
   static void resetForTest(MusicEngine replacement) {
     engine = replacement;
     _started = false;
-    muted.value = false;
+    playing.value = false;
   }
 }
 
@@ -92,14 +94,14 @@ class MusicButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
-      valueListenable: Music.muted,
-      builder: (context, isMuted, _) => IconButton(
-        tooltip: isMuted ? 'شغّل الموسيقى' : 'اقفل الموسيقى',
-        onPressed: Music.toggleMute,
+      valueListenable: Music.playing,
+      builder: (context, on, _) => IconButton(
+        tooltip: on ? 'اقفل الموسيقى' : 'شغّل الموسيقى',
+        onPressed: Music.toggle,
         iconSize: 20,
         visualDensity: VisualDensity.compact,
-        color: isMuted ? muted : gold,
-        icon: Icon(isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded),
+        color: on ? gold : muted,
+        icon: Icon(on ? Icons.volume_up_rounded : Icons.volume_off_rounded),
       ),
     );
   }

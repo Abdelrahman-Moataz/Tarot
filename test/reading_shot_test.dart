@@ -57,6 +57,9 @@ void main() {
         await precacheImage(
             AssetImage(card.assetPath()), tester.element(find.byType(ReadingScreen)));
       });
+      // Two frames after the precache: the decode can land between the pump
+      // and the screenshot, which made this golden flaky.
+      await tester.pump(const Duration(milliseconds: 200));
       await tester.pump(const Duration(milliseconds: 200));
       await expectLater(
           find.byType(ReadingScreen), matchesGoldenFile('goldens/reading_${s[2]}.png'));

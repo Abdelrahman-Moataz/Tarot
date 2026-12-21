@@ -100,6 +100,7 @@ jobs:
       - name: Build web with the APK link wired in
         run: |
           flutter build web --release \
+            --web-resources-cdn \
             --base-href "/${{ github.event.repository.name }}/" \
             --dart-define=APK_URL="https://github.com/${{ github.repository }}/releases/download/latest-apk/app-release.apk" \
             --dart-define=READER_URL=https://jvqjgymftnohgbbcxkoo.supabase.co/functions/v1/tarot-reading \

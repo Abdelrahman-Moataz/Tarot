@@ -18,7 +18,9 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="تاروت: ٧٨ كارت من ديك رايدر وايت، وقراءة بالمصري لكل كارت.">
+  <meta name="theme-color" content="#10131C">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
   <!--
     Uncomment the tag below to lay the app out underneath the parts of the
@@ -35,16 +37,41 @@
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="tarot">
+  <meta name="apple-mobile-web-app-title" content="تاروت">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>tarot</title>
+  <title>تاروت</title>
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <!-- What a cold visitor sees while the engine is on its way: the app's own
+       colour and its name, instead of a white page for ten seconds. Removed on
+       the first frame. -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #10131C; }
+    #boot {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 16px;
+      font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #10131C;
+    }
+    #boot .name { font-size: 28px; font-weight: 700; color: #C9A227; letter-spacing: 2px; }
+    #boot .dot {
+      width: 10px; height: 10px; border-radius: 50%; background: #C9A227;
+      animation: bootpulse 1.1s ease-in-out infinite;
+    }
+    @keyframes bootpulse { 0%, 100% { opacity: .25; transform: scale(.85); } 50% { opacity: 1; transform: scale(1); } }
+  </style>
+  <div id="boot"><div class="name">تاروت</div><div class="dot"></div></div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var b = document.getElementById('boot');
+      if (b) b.remove();
+    });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

@@ -59,16 +59,11 @@ class TarotApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: tarotTheme(),
       locale: const Locale('ar'),
+      // No music on the way in: the track is fetched only when the speaker is
+      // tapped. See Music.
       builder: (context, child) => Directionality(
         textDirection: TextDirection.rtl,
-        // Every tap in the app passes through here; the first one starts the
-        // music, which is as early as a browser allows and early enough on a
-        // phone to feel like the app has a soundtrack rather than a switch.
-        child: Listener(
-          behavior: HitTestBehavior.translucent,
-          onPointerDown: (_) => Music.start(),
-          child: child!,
-        ),
+        child: child!,
       ),
       home: kIsWeb
           ? (const String.fromEnvironment('START_VIEW').isEmpty
@@ -94,13 +89,26 @@ class _ShellState extends State<Shell> {
   late int _tab = widget.initialTab;
   List<TarotCard>? _deck;
 
+  /// A tab is built the first time it is opened, and stays alive after that.
+  ///
+  /// IndexedStack built all three at once, so opening the app painted the
+  /// library's grid off-screen and fetched the first fifteen card images -
+  /// about 1.5MB - for a tab nobody had asked for yet.
+  final Set<int> _opened = {};
+
   @override
   void initState() {
     super.initState();
+    _opened.add(_tab);
     Deck.load().then((d) {
       if (mounted) setState(() => _deck = d);
     });
   }
+
+  void _select(int i) => setState(() {
+        _tab = i;
+        _opened.add(i);
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -117,11 +125,19 @@ class _ShellState extends State<Shell> {
         child: Column(
           children: [
             const TopBar(),
-            Expanded(child: IndexedStack(index: _tab, children: pages)),
+            Expanded(
+              child: Stack(
+                children: [
+                  for (var i = 0; i < pages.length; i++)
+                    if (_opened.contains(i))
+                      Offstage(offstage: _tab != i, child: pages[i]),
+                ],
+              ),
+            ),
           ],
         ),
       ),
-      bottomNavigationBar: TarotNavBar(index: _tab, onSelect: (i) => setState(() => _tab = i)),
+      bottomNavigationBar: TarotNavBar(index: _tab, onSelect: _select),
     );
   }
 }

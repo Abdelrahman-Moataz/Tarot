@@ -36,9 +36,8 @@ class Reminders {
       tz.setLocalLocation(tz.getLocation(info.identifier));
     } catch (_) {
       // Never stay on UTC: that fires the reminder hours off and looks exactly
-      // like a reminder that never came.
-      final offset = DateTime.now().timeZoneOffset;
-      tz.setLocalLocation(tz.getLocation(_locationForOffset(offset)));
+      // like a reminder that never came. A fixed offset cannot fail.
+      tz.setLocalLocation(locationForOffset(DateTime.now().timeZoneOffset));
     }
     const InitializationSettings settings = InitializationSettings(
       // res/drawable/ic_notification.xml. The plugin looks the name up in
@@ -57,12 +56,20 @@ class Reminders {
     }
   }
 
-  static String _locationForOffset(Duration offset) {
-    final hours = offset.inMinutes ~/ 60;
-    final sign = hours >= 0 ? '+' : '-';
-    final h = hours.abs().toString().padLeft(2, '0');
-    return 'Etc/GMT$sign$h';
-  }
+  /// A fixed offset, built instead of looked up by name.
+  ///
+  /// The old fallback asked the database for a name it assembled as
+  /// "Etc/GMT+02": the database spells those "Etc/GMT+2", so the lookup threw,
+  /// and the throw escaped into the daily screen's reminder row. Even when a
+  /// name like that resolves, the Etc ones carry the opposite sign, so the
+  /// reminder would have fired hours off. Building the zone cannot fail.
+  @visibleForTesting
+  static tz.Location locationForOffset(Duration offset) => tz.Location(
+        'local-offset',
+        [0],
+        [0],
+        [tz.TimeZone(offset, isDst: false, abbreviation: 'LOCAL')],
+      );
 
   static AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
       .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();

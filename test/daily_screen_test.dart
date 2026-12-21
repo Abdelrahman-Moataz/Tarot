@@ -21,7 +21,7 @@ void main() {
 
   final deck = [card('a', 'الأحمق'), card('b', 'الساحر'), card('c', 'العالم')];
 
-  testWidgets('card stays face down until turned, then the reading shows', (tester) async {
+  testWidgets('one tap turns the card and the reading is right under it', (tester) async {
     tallSurface(tester);
     SharedPreferences.setMockInitialValues({'reminder_prompted': true});
     await tester.pumpWidget(MaterialApp(
@@ -41,17 +41,14 @@ void main() {
 
     final today = DailyDraw.draw(deck, DateTime.now());
     expect(find.text('اقلب الكارت'), findsNothing);
-    // the reading lives on its own screen now: the card offers the way in
-    expect(find.text('اقرا القراءة'), findsOneWidget);
-    expect(find.text(today.reversed ? 'قراءة مقلوبة' : 'قراءة طالعة'), findsNothing);
-
-    await tester.tap(find.text('اقرا القراءة'));
-    await tester.pumpAndSettle();
-    expect(find.text(today.card.nameAr), findsWidgets);
+    // The reading is the point of turning the card: it arrives with the turn,
+    // with no second button and no screen to come back from.
     expect(find.text(today.reversed ? 'قراءة مقلوبة' : 'قراءة طالعة'), findsOneWidget);
+    expect(find.text('اقرا القراءة'), findsNothing);
+    expect(find.textContaining('كارت واحد بس في اليوم'), findsOneWidget);
   });
 
-  testWidgets('a card already drawn today opens revealed, with no way to redraw', (tester) async {
+  testWidgets('a card already drawn today opens revealed, reading and all', (tester) async {
     tallSurface(tester);
     final today = DailyDraw.draw(deck, DateTime.now());
     SharedPreferences.setMockInitialValues({
@@ -68,7 +65,22 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('اقلب الكارت'), findsNothing);
-    expect(find.text('اقرا القراءة'), findsOneWidget);
+    expect(find.text(today.reversed ? 'قراءة مقلوبة' : 'قراءة طالعة'), findsOneWidget);
     expect(find.textContaining('كارت واحد بس في اليوم'), findsOneWidget);
+  });
+
+  testWidgets('nothing is asked about reminders on the first open', (tester) async {
+    tallSurface(tester);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(body: DailyScreen(deck: deck)),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    // The row is there to be found; the app does not open with a question.
+    expect(find.text('نفكرك بكارت النهاردة؟'), findsNothing);
+    expect(find.text('تنبيه يومي'), findsOneWidget);
   });
 }

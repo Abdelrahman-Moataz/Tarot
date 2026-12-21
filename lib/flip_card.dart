@@ -28,6 +28,25 @@ class CardBack extends StatelessWidget {
   }
 }
 
+/// The card art, decoded at the size it is drawn: a grid of 78 cards should
+/// not hold 78 full-size bitmaps in memory.
+///
+/// One function, used by the card and by the screens that warm it before it is
+/// shown. A precache at any other width is a different cache key and buys
+/// nothing, which is why this is not written out twice.
+ImageProvider cardImage(TarotCard card, double width, BuildContext context) => ResizeImage(
+      AssetImage(card.assetPath()),
+      width: (width * MediaQuery.of(context).devicePixelRatio).round(),
+      allowUpscaling: false,
+    );
+
+/// Warm the exact image the card will ask for, and swallow a failure: a card
+/// whose art cannot be decoded shows its own placeholder, and a precache that
+/// fails must not take the screen down with it.
+void warmCardImage(TarotCard card, double width, BuildContext context) {
+  precacheImage(cardImage(card, width, context), context, onError: (_, __) {});
+}
+
 /// One card face, still. Face down it shows the back, face up the art.
 class CardFace extends StatelessWidget {
   final TarotCard card;
@@ -62,12 +81,9 @@ class CardFace extends StatelessWidget {
             ? const CardBack()
             : RotatedBox(
                 quarterTurns: reversed ? 2 : 0,
-                child: Image.asset(
-                  card.assetPath(),
+                child: Image(
+                  image: cardImage(card, width, context),
                   fit: BoxFit.cover,
-                  // The art is 560px wide; decode it at the size it is drawn so
-                  // a grid of 78 cards does not hold full-size bitmaps in memory.
-                  cacheWidth: (width * MediaQuery.of(context).devicePixelRatio).round(),
                   errorBuilder: (context, error, stack) => const Center(
                     child: Icon(Icons.image_not_supported_outlined, color: gold),
                   ),

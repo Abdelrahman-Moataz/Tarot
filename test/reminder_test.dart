@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tarot/notifications.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 void main() {
   test('fires today when the time is still ahead', () {
@@ -28,5 +29,18 @@ void main() {
   test('crosses a month boundary correctly', () {
     final now = DateTime(2026, 12, 31, 23, 0);
     expect(Reminders.nextOccurrence(now, 22, 0), DateTime(2027, 1, 1, 22, 0));
+  });
+
+  // The fallback used to look up a name it built as "Etc/GMT+02", which is not
+  // in the timezone database: the lookup threw, and the throw escaped into the
+  // daily screen's reminder row. The zone is built now, so it cannot fail.
+  test('the fixed-offset fallback builds a usable zone for any offset', () {
+    for (final hours in [-5, 0, 2, 5.5]) {
+      final offset = Duration(minutes: (hours * 60).round());
+      final loc = Reminders.locationForOffset(offset);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      expect(loc.timeZone(now).offset, offset);
+      expect(() => tz.setLocalLocation(loc), returnsNormally);
+    }
   });
 }

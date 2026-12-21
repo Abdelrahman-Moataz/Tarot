@@ -1,3 +1,4 @@
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tarot/notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -42,5 +43,9 @@ void main() {
       expect(loc.timeZone(now).offset, offset);
       expect(() => tz.setLocalLocation(loc), returnsNormally);
     }
+  });
+
+  test('the reminder is scheduled inexactly, so it needs no special access', () {
+    expect(Reminders.scheduleMode, AndroidScheduleMode.inexactAllowWhileIdle);
   });
 }

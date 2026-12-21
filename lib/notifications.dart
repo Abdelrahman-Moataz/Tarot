@@ -80,12 +80,11 @@ class Reminders {
     if (!await init()) return false;
     final android = _android;
     if (android == null) return false;
+    // The notification permission is the only thing this app ever asks for.
+    // It used to also ask for exact alarms, which took him to a system page
+    // whose toggle will not move for an app that has no business needing it:
+    // a dead end, and a permission the reminder never needed.
     final granted = await android.requestNotificationsPermission();
-    // Exact alarms are what keep the reminder on the minute instead of inside
-    // a doze window; if the system refuses we still schedule, inexactly.
-    try {
-      await android.requestExactAlarmsPermission();
-    } catch (_) {}
     return granted ?? false;
   }
 
@@ -105,17 +104,18 @@ class Reminders {
     return today;
   }
 
-  /// Exact when the OS allows it, inexact when it does not, and never silently
-  /// nothing.
-  static Future<AndroidScheduleMode> scheduleMode() async {
-    final android = _android;
-    if (android == null) return AndroidScheduleMode.inexactAllowWhileIdle;
-    try {
-      final exact = await android.canScheduleExactNotifications();
-      if (exact == true) return AndroidScheduleMode.exactAllowWhileIdle;
-    } catch (_) {}
-    return AndroidScheduleMode.inexactAllowWhileIdle;
-  }
+  /// Always inexact, on purpose.
+  ///
+  /// A daily card reminder does not need to fire to the second: a few minutes
+  /// late is fine, and it lets the app work with the ordinary notification
+  /// permission alone. Exact alarms need a special access that Android will
+  /// not hand out for this, and asking for it led him to a settings page whose
+  /// toggle cannot be turned on.
+  ///
+  /// inexactAllowWhileIdle is AlarmManager.setAndAllowWhileIdle: it survives
+  /// doze, needs no special access, and fires inside a window the system
+  /// chooses rather than never.
+  static AndroidScheduleMode get scheduleMode => AndroidScheduleMode.inexactAllowWhileIdle;
 
   static Future<bool> scheduleDaily({
     required int hour,
@@ -150,7 +150,7 @@ class Reminders {
             priority: Priority.high,
           ),
         ),
-        androidScheduleMode: await scheduleMode(),
+        androidScheduleMode: scheduleMode,
         title: 'كارت النهاردة مستنيك',
         body: 'لسه مسحبتش كارت النهاردة. دقيقة واحدة وتشوفه.',
         matchDateTimeComponents: DateTimeComponents.time,

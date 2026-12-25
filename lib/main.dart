@@ -12,6 +12,7 @@ import 'magician.dart';
 import 'music.dart';
 import 'reader.dart';
 import 'reading_screen.dart';
+import 'share_reading.dart';
 import 'models.dart';
 import 'notifications.dart';
 import 'style.dart';
@@ -1217,6 +1218,26 @@ class _SpreadReading extends StatelessWidget {
               style: TextStyle(fontSize: 17, height: 1.8, color: SuitColour.inkOf(c.card))),
           const SizedBox(height: 16),
         ],
+        // The reading is the thing people send to each other; it leaves the
+        // app as plain words, the three cards and the joined reading if there
+        // is one.
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () => ReadingShare.send(
+              context,
+              ReadingShare.spread(
+                cards: [for (final c in cards) c.card],
+                reversed: [for (final c in cards) c.reversed],
+                positions: [for (final c in cards) c.position],
+                joined: r is ReaderOk ? r.reading : null,
+              ),
+              subject: 'تاروت — التلات كروت',
+            ),
+            icon: const Icon(Icons.ios_share, size: 18, color: gold),
+            label: const Text('ابعت القراءة', style: TextStyle(fontSize: 14, color: gold)),
+          ),
+        ),
       ],
     );
   }

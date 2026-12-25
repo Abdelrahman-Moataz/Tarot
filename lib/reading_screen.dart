@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'flip_card.dart';
 import 'models.dart';
+import 'share_reading.dart';
 import 'style.dart';
 
 /// Colour that means something: the suit carries it.
@@ -86,13 +87,24 @@ class ReadingScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 4, 24, 40),
           children: [
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: IconButton(
-                tooltip: 'قفل',
-                icon: const Icon(Icons.close, color: muted, size: 24),
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'قفل',
+                  icon: const Icon(Icons.close, color: muted, size: 24),
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: 'ابعت القراءة',
+                  icon: const Icon(Icons.ios_share, color: muted, size: 22),
+                  onPressed: () => ReadingShare.send(
+                    context,
+                    ReadingShare.card(card: card, reversed: reversed, position: position),
+                    subject: '${card.nameAr} — تاروت',
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 4),
             Center(child: _framed(accent, major)),

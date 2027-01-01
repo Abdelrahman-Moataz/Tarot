@@ -302,7 +302,7 @@ class _DailyScreenState extends State<DailyScreen> {
       children: [
         const Text('كارت النهاردة', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
-        Text(arDigits(DailyDraw.dateKey(DateTime.now())), style: const TextStyle(fontSize: 12, color: Color(0xFF9AA0B0))),
+        Text(arDigits(DailyDraw.dateKey(DateTime.now())), style: const TextStyle(fontSize: 12, color: muted)),
         const SizedBox(height: 24),
         Center(
           child: FlipCard(
@@ -370,7 +370,7 @@ class _DailyScreenState extends State<DailyScreen> {
                   ),
                 const SizedBox(height: 6),
                 const Text('كارت واحد بس في اليوم. كارت بكرة هييجي بعد نص الليل.',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF9AA0B0))),
+                    style: TextStyle(fontSize: 12, color: muted)),
               ],
             ),
           ),
@@ -388,7 +388,7 @@ class _DailyScreenState extends State<DailyScreen> {
                   _hour == null
                       ? 'من غير تنبيه'
                       : 'كل يوم ${_fmt(_hour!, _minute ?? 0)} · ${Reminders.nextFireLabel(_hour!, _minute ?? 0)}',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF9AA0B0)),
+                  style: const TextStyle(fontSize: 12, color: muted),
                 ),
                 if (_hour != null)
                   Text(
@@ -406,7 +406,7 @@ class _DailyScreenState extends State<DailyScreen> {
                 TextButton(
                   onPressed: _testReminder,
                   child: const Text('جرّب',
-                      style: TextStyle(fontFamily: 'Tajawal', color: Color(0xFF9AA0B0))),
+                      style: TextStyle(fontFamily: 'Tajawal', color: muted)),
                 ),
                 TextButton(
                   onPressed: _pickReminder,
@@ -654,7 +654,7 @@ class _SpreadScreenState extends State<SpreadScreen> with TickerProviderStateMix
                         Text('تلات كروت', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
                         SizedBox(height: 6),
                         Text('دوس على الكورة والتلاتة هيطلعوا مع بعض.',
-                            style: TextStyle(fontSize: 14, color: Color(0xFF9AA0B0), height: 1.6)),
+                            style: TextStyle(fontSize: 14, color: muted, height: 1.6)),
                       ],
                     ),
                   ),
@@ -935,7 +935,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
           ReadButton(card: widget.card, reversed: _reversed),
           const SizedBox(height: 24),
           Text(widget.card.themesAr.join(' · '),
-              style: const TextStyle(fontSize: 13, color: Color(0xFF9AA0B0))),
+              style: const TextStyle(fontSize: 13, color: muted)),
         ],
       ),
     );
@@ -1026,13 +1026,13 @@ class LandingScreen extends StatelessWidget {
                           mode: LaunchMode.externalApplication,
                         ),
                         child: const Text('موبايل قديم؟ النسخة الخفيفة',
-                            style: TextStyle(fontFamily: 'Tajawal', fontSize: 12, color: Color(0xFF9AA0B0))),
+                            style: TextStyle(fontFamily: 'Tajawal', fontSize: 12, color: muted)),
                       ),
                     ),
                   ],
                   const SizedBox(height: 26),
                   const Text('مجاني، من غير إعلانات، ومن غير حساب.',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF9AA0B0))),
+                      style: TextStyle(fontSize: 12, color: muted)),
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -1041,14 +1041,14 @@ class LandingScreen extends StatelessWidget {
                           MaterialPageRoute(builder: (_) => const PrivacyScreen()),
                         ),
                         child: const Text('الخصوصية',
-                            style: TextStyle(fontFamily: 'Tajawal', fontSize: 12, color: Color(0xFF9AA0B0))),
+                            style: TextStyle(fontFamily: 'Tajawal', fontSize: 12, color: muted)),
                       ),
                       TextButton(
                         onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => const AboutScreen()),
                         ),
                         child: const Text('عن التطبيق',
-                            style: TextStyle(fontFamily: 'Tajawal', fontSize: 12, color: Color(0xFF9AA0B0))),
+                            style: TextStyle(fontFamily: 'Tajawal', fontSize: 12, color: muted)),
                       ),
                     ],
                   ),
@@ -1083,7 +1083,7 @@ class LandingScreen extends StatelessWidget {
                 children: [
                   Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 4),
-                  Text(body, style: const TextStyle(fontSize: 13, height: 1.7, color: Color(0xFF9AA0B0))),
+                  Text(body, style: const TextStyle(fontSize: 13, height: 1.7, color: muted)),
                 ],
               ),
             ),
@@ -1204,7 +1204,7 @@ class _SpreadReading extends StatelessWidget {
           if (r is ReaderDown && _why(r) != null) ...[
             const SizedBox(height: 6),
             Text(_why(r)!,
-                style: const TextStyle(fontSize: 13, color: Color(0xFF9AA0B0), height: 1.5)),
+                style: const TextStyle(fontSize: 13, color: muted, height: 1.5)),
           ],
           const SizedBox(height: 16),
           _action(busy ? 'بنجهز…' : (r is ReaderDown ? 'حاول تاني' : 'اقرا التلاتة')),
